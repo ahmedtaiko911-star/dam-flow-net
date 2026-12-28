@@ -31,3 +31,7 @@ python tests/test_solver.py
 
 - Lane, E. W. (1935). Security from under-seepage: masonry dams on earth foundations. *Transactions ASCE*, 100.
 - Griffiths, D. V. and Fenton, G. A. (1993). Seepage beneath water retaining structures founded on spatially random soil. *Géotechnique*, 43(4).
+
+## License
+
+MIT. See `LICENSE`.
