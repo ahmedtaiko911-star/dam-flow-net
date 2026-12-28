@@ -75,6 +75,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-va
 <div><dt>Trip under the dam, middle path</dt><dd id="ot"></dd></div>
 <div><dt>Uplift force on base</dt><dd id="ou"></dd></div>
 <div><dt>Exit gradient at toe</dt><dd id="oi"></dd></div>
+<div><dt>Exit speed at toe</dt><dd id="oe"></dd></div>
 <div><dt>Piping safety factor</dt><dd id="of"></dd></div>
 </dl>
 <p id="verdict" aria-live="polite"></p>
@@ -84,7 +85,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-va
 <div id="ctl" class="wk"></div>
 <div class="bar wk"><button id="copy">Copy results</button><button id="clearp">Clear piezometers</button></div>
 <h2 class="wk">Basis</h2>
-<p class="wk">Steady 2D seepage (Laplace) in homogeneous soil, solved by finite volumes. The dam, cutoffs and lower layer are impervious, and ground level is the datum. Flow lines are spaced to form curvilinear squares, so the last channel is usually a fraction. The moving dots travel at the pore water speed, <i>v</i> = <i>ki</i>/<i>n</i>, with porosity <i>n</i> taken from the unit weight for grains of specific gravity 2.67. A sand boil appears where the upward gradient at the ground surface passes critical. Its width is calculated, but its motion is an illustration, and small boils are drawn enlarged. For study and preliminary checks, not final design.</p>
+<p class="wk">Steady 2D seepage (Laplace) in homogeneous soil, solved by finite volumes. The dam, cutoffs and lower layer are impervious, and ground level is the datum. Flow lines are spaced to form curvilinear squares, so the last channel is usually a fraction. The moving dots travel at the pore water speed, <i>v</i> = <i>ki</i>/<i>n</i>, with porosity <i>n</i> taken from the unit weight for grains of specific gravity 2.67. The effect at the toe is graded by exit speed against the critical speed, <i>k</i> <i>i</i><sub>c</sub>/<i>n</i>: gentle from 0.25, grains stirring from 0.5, sand boil from 1, strong from 1.5, violent from 2.5. The speed and width are calculated. The bands above 1 and the motion are illustrative, and small boils are drawn enlarged. For a toe on the surface, the speed is the mean over the first 0.5 m. For study and preliminary checks, not final design.</p>
 </aside>
 <script>
 {
@@ -182,26 +183,37 @@ const fitTime=()=>{if(!H())return;const w=45*mid.T/(mid.len*s*rate());V.ts=TS.re
 let mid=null,clock=0,lastT=0;
 /* ---------- sand boil: where the upward gradient at the downstream surface passes critical ---------- */
 let boil=null;const rnd=i=>{const v=Math.sin(i*127.1+11.7)*43758.5453;return v-Math.floor(v)};
+// grade by exit speed / critical speed. Both are k·i/n, so the ratio is also i / i critical
+const GR=[[0,'Calm'],[.25,'Gentle seepage'],[.5,'Grains stirring'],[1,'Sand boil'],[1.5,'Strong boil'],[2.5,'Violent boil']],grade=q=>GR.reduce((a,g)=>q>=g[0]?g:a)[1];
 function findBoil(){boil=null;const h=H(),ic=(P.g-GW)/GW,{X,Y,R,nx,ny,b}=sol;if(h<=0||ic<=0)return;
- let end=b,pk=0;for(let i=locate(X,b+1e-6);i<nx;i++){const g=R[i*ny]*2/(Y[1]-Y[0])*h;if(g<ic)break;pk=Math.max(pk,g);end=X[i+1]}
- if(end<=b)return;const w=end-b,dp=Math.max(w,P.D+(P.x2===P.B?P.s2:0)),loose=[];
- for(let k=0;k<400&&loose.length<90;k++){const x=b+rnd(k)*w*1.6,y=rnd(k+500)*dp*1.2,g=sample(sol,x,y);if(g&&g.gy*h>=ic)loose.push([x,y])}
- boil={w,v:cl(pk/ic,1,3),loose}}
-function drawBoil(t){const b=P.B/2,x0=SX(b)+3,g0=SY(0),w=Math.max(boil.w*s*xf(),78),u=Math.max(s,30),q=still.matches?1.3:t/1000,wet=P.lw>.05,top=wet?P.lw*s:u*.9,H1=Math.min(top*.92,u*(.7+.55*boil.v)),sand=K===LT?'#c99a4e':'#b98f52',dark=K===LT?'#8a6428':'#e2bd80';
- // loosened grains below the surface
- c.fillStyle=dark;boil.loose.forEach((p,i)=>{const a=q*(9+5*rnd(i))+i;c.beginPath();c.arc(SX(p[0])+Math.sin(a)*1.8,SY(-p[1])+Math.cos(a*1.3)*1.8,1.6,0,7);c.fill()});
- // muddy plume
- if(wet)for(let i=0;i<7;i++){const f=(q*.32+i/7)%1;c.globalAlpha=.6*(1-f);c.fillStyle=sand;c.beginPath();c.ellipse(x0+w*(.5+.28*Math.sin(i*2.4+q*.6))+f*w*.25,g0-H1*f*.95,w*(.2+.32*f),Math.min(H1*.3,u*.22+f*u*.3),0,Math.PI,2*Math.PI+Math.PI);c.fill()}c.globalAlpha=1;
- // cones left around the vents
- c.fillStyle=sand;c.strokeStyle=dark;c.lineWidth=1;const n=Math.max(1,Math.min(4,Math.round(w/40))),cw=w/n;
- for(let i=0;i<n;i++){const m=x0+cw*(i+.5),e=Math.min(u*.26,top*.5)+Math.sin(q*7+i*2)*1.4;c.beginPath();c.moveTo(m-cw*.55,g0+1);c.quadraticCurveTo(m-cw*.2,g0-e*.4,m-cw*.12,g0-e);c.lineTo(m+cw*.12,g0-e);c.quadraticCurveTo(m+cw*.2,g0-e*.4,m+cw*.55,g0+1);c.fill();c.stroke()}
- // water welling up, then grains thrown up and settling
- const N=Math.round(22*n*boil.v);
- for(let i=0;i<N;i++){const f=(q*(.75+.5*rnd(i))*(.8+.2*boil.v)+rnd(i+90))%1,m=x0+cw*(i%n+.5),y=g0-u*.2-H1*(.55+.4*rnd(i+30))*4*f*(1-f),x=m+(rnd(i+60)-.5)*cw*(.2+1.25*f);
-  c.beginPath();if(i%3===0){c.arc(x,y,3.2,0,7);c.fillStyle=wet?'#e8f6fd':K.water;c.globalAlpha=.85;c.fill();c.globalAlpha=1}else{c.arc(x,Math.min(y,g0-1),1.7+1.5*rnd(i+7),0,7);c.fillStyle=i%2?sand:dark;c.fill()}}
- // the water surface heaves
- if(wet){c.strokeStyle=K.wl;c.fillStyle=K.water;c.lineWidth=2.5;c.beginPath();const y0=SY(P.lw);c.moveTo(x0,y0);for(let a=1;a<=24;a++)c.lineTo(x0+w*1.2*a/24,y0-Math.sin(Math.PI*a/24)*(4+2.5*Math.sin(q*9+a*.9)));c.fill();c.stroke()}
- text(`Sand boil, ${boil.w<.1?'under 0.1':boil.w.toFixed(1)} m wide`,Math.min(x0+4,W-150),Math.min(g0-H1,SY(P.lw))-42,'left',K.eq,K.sky,15)}
+ const i0=locate(X,b+1e-6),at=i=>R[i*ny]*2/(Y[1]-Y[0])*h/ic;let q=sol.exit*h/ic;
+ if(!sol.finite){q=0;for(let i=i0;i<nx&&X[i]<b+.5;i++)q+=at(i)*(Math.min(X[i+1],b+.5)-X[i])/.5} // singular toe: mean over 0.5 m
+ const over=at(i0)>=1;if(over)q=Math.max(q,1);const thr=over?1:at(i0)*.6;let end=b,prof=[];for(let i=i0;i<nx;i++){const g=at(i);if(g<thr)break;prof.push([(X[i]+X[i+1])/2,g]);end=X[i+1]}
+ const w=Math.max(end-b,.01),dp=Math.max(w,P.D+(P.x2===P.B?P.s2:0)),loose=[];
+ for(let k=0;k<400&&loose.length<90;k++){const x=b+rnd(k)*w*1.6,y=rnd(k+500)*dp*1.2,g=sample(sol,x,y);if(g&&g.gy*h/ic>=Math.max(.5,over?1:.8*q))loose.push([x,y])}
+ const local=z=>{const x=b+z*w;let g=prof[0][1];for(const p of prof)if(p[0]<=x)g=p[1];return Math.min(g,q)};
+ boil={w,q,over,loose,local,v:P.k*q*ic/poro()}}
+const showBoil=()=>V.boil&&boil&&boil.q>=.25&&!hideNet()&&(!les()||boil.over||les().boil||V.shade==='grad');
+let bq=0,lastB=0;
+function drawBoil(t){const {q:G,v}=boil,wet=P.lw>.05,g0=SY(0),x0=SX(P.B/2)+3,sand=K===LT?'#c99a4e':'#b98f52',dark=K===LT?'#8a6428':'#e2bd80',foam=wet?'#e8f6fd':K.water;
+ // real exit speed (m/s, log scale) sets the tempo and part of the height; the ratio to critical sets everything else
+ const lg=Math.log10(v/3e-5),tempo=cl(1+.35*lg,.12,2.4)*(.55+.45*Math.min(G,3)),lift=cl(1+.22*lg,.35,1.6);
+ if(!still.matches){bq+=lastB?Math.min(.1,(t-lastB)/1000)*tempo:0;lastB=t}const q=bq+1.3;
+ const w=Math.max(boil.w*s*xf(),46+cl(G,.25,4)*34),u=Math.max(s,30),top=P.lw*s,amp=g=>(g<.5?0:g<1?.1+.3*(g-.5):.55+.85*(g-1))*u*lift,cap=y=>wet&&G<1.5?Math.min(y,top*.92):Math.min(y,Math.max(top*2,u*4.5));
+ if(G>=.5){c.fillStyle=dark;const sh=cl(G*1.5,.6,4)*Math.min(1,tempo+.3);boil.loose.forEach((p,i)=>{const a=q*(8+5*rnd(i))+i;c.beginPath();c.arc(SX(p[0])+Math.sin(a)*sh,SY(-p[1])+Math.cos(a*1.3)*sh,1.6,0,7);c.fill()})}
+ const n=Math.max(1,Math.min(6,Math.round(w/42))),cw=w/n,loc=i=>boil.over?Math.max(1,boil.local(i/n)):boil.local(i/n);
+ // muddy plume, only once soil is carried
+ if(wet&&boil.over)for(let i=0;i<6+3*G;i++){const f=(q*.3+i/(6+3*G))%1,hh=Math.min(cap(amp(G)),top);c.globalAlpha=Math.min(.85,.3+.18*G)*(1-f);c.fillStyle=sand;c.beginPath();c.ellipse(x0+w*(.45+.3*Math.sin(i*2.4+q*.5))+f*w*.3*G,g0-hh*f*.85,w*(.16+.28*f),Math.max(3,Math.min(hh*.3,u*.6)),0,0,7);c.save();c.clip();c.fillRect(x0,SY(P.lw),W,top);c.restore()}c.globalAlpha=1;
+ for(let i=0;i<n;i++){const g=loc(i),m=x0+cw*(i+.5),A=cap(amp(g));
+  if(g>=.5){const e=g<1?2.5:Math.min(u*(.16+.12*g),wet?Math.max(6,top*.5):99)+Math.sin(q*7+i*2)*g;c.fillStyle=sand;c.strokeStyle=dark;c.lineWidth=1;c.beginPath();c.moveTo(m-cw*.55,g0+1);c.quadraticCurveTo(m-cw*.2,g0-e*.4,m-cw*.12,g0-e);c.lineTo(m+cw*.12,g0-e);c.quadraticCurveTo(m+cw*.2,g0-e*.4,m+cw*.55,g0+1);c.fill();c.stroke()}
+  // clear water welling out of the ground
+  const nw=Math.round(3+5*g),Aw=Math.max(A*1.08,wet?Math.min(top*.8,u*.5):u*.14);for(let k=0;k<nw;k++){const f=(q*(.4+.3*rnd(k+i*9))+rnd(k*3+i))%1;c.globalAlpha=(1-f)*.9;c.fillStyle=foam;c.beginPath();c.arc(m+(rnd(k+40+i)-.5)*cw*(.15+.7*f),g0-Aw*(g<1?f:4*f*(1-f)),1.6+Math.min(2.2,g),0,7);c.fill()}c.globalAlpha=1;
+  // grains thrown up and settling
+  if(g>=.5){const N=Math.round(g<1?8*g:10+16*(g-.5));for(let k=0;k<N;k++){const z=k+i*53,f=(q*(.7+.5*rnd(z))+rnd(z+90))%1,y=g0-2-A*(.45+.55*rnd(z+30))*4*f*(1-f);c.fillStyle=k%2?sand:dark;c.beginPath();c.arc(m+(rnd(z+60)-.5)*cw*(.25+f*(.5+.55*g)),y,1.4+rnd(z+7)*(1+.45*g),0,7);c.fill()}}}
+ if(wet&&boil.over){const e=2+3.2*(G-.6)*lift;c.strokeStyle=K.wl;c.fillStyle=K.water;c.lineWidth=2.5;c.beginPath();const y0=SY(P.lw);c.moveTo(x0,y0);for(let a=1;a<=24;a++)c.lineTo(x0+w*1.2*a/24,y0-Math.sin(Math.PI*a/24)*(e+e*.5*Math.sin(q*9+a*.9)));if(G<1.5)c.fill();c.stroke()}
+ const y=Math.min(g0-cap(amp(G))-14,SY(P.lw)-40),x=Math.min(x0+4,W-215),col=G>=1?K.eq:G>=.5?(K===LT?'#8a5a00':'#ffc766'):K.wl;
+ text(grade(G)+(boil.over?`, ${boil.w<.1?'under 0.1':boil.w.toFixed(1)} m wide`:''),x,y-18,'left',col,K.sky,16);text(`Exit speed ${spd(v)}, ${G.toFixed(1)} × critical`,x,y,'left',col,K.sky,14)}
+const spd=v=>{const d=v*86400;return d>=1440?fmt(d/1440)+' m/min':d>=.01?fmt(d)+' m/day':fmt(d*365.25*1000)+' mm/year'};
 /* ---------- state ---------- */
 let sol,net,geo='',hist=[],hi=-1;
 const H=()=>P.hw-P.lw;
@@ -217,7 +229,7 @@ function results(){const kf=P.k*Math.sqrt(P.r),q=kf*H()*sol.Q*86400,ic=(P.g-GW)/
 const fmt=v=>v===0?'0':v>=1000?Math.round(v).toLocaleString('en'):v>=1e-3?+v.toPrecision(3)+'':v.toExponential(2);
 function readout(){const r=results(),h=H(),sing=!sol.finite&&h>0;
  const set=(i,v,u)=>{$(i).textContent=v+' ';const s=document.createElement('small');s.textContent=u;$(i).append(s)};
- les()&&L.lv===0?set('oq',fmt(r.q*1000),'litres/day'):set('oq',fmt(r.q),'m³/day');set('oh',+h.toFixed(2),'m');set('on',r.Nf.toFixed(1)+' / '+P.Nd,'');set('ou',fmt(r.U),'kN/m');h?set('ot',...dur(mid.T/rate())):set('ot','–','');
+ les()&&L.lv===0?set('oq',fmt(r.q*1000),'litres/day'):set('oq',fmt(r.q),'m³/day');set('oh',+h.toFixed(2),'m');set('on',r.Nf.toFixed(1)+' / '+P.Nd,'');set('ou',fmt(r.U),'kN/m');if(boil){const a=spd(boil.v).split(' ');set('oe',a[0],a[1]+' · '+grade(boil.q))}else set('oe','0','');h?set('ot',...dur(mid.T/rate())):set('ot','–','');
  set('oi',sing?'∞':h?r.ie.toFixed(2):'0','');set('of',sing?'0':h?(r.fs>99?'>99':r.fs.toFixed(1)):'–','');
  const v=$('verdict');v.style.color='';
  if(!h)v.textContent='Both levels are equal, so there is no seepage.';
@@ -234,7 +246,7 @@ function go(d){if(!hist[hi+d])return;hi+=d;const o=JSON.parse(hist[hi]);P=o.P;V=
 /* ---------- controls ---------- */
 {let h='',g='';for(const [k,l,a,b,st,gr] of F){if(gr!==g){h+=(g?'</div>':'')+`<div class="grp"><h2>${gr}</h2><div id="g-${gr}"></div>`;g=gr}
  const log=k==='k';h+=`<div class="row" id="w-${k}"><label for="n-${k}">${l}</label><input type="range" id="r-${k}" aria-label="${l}" min="${log?-10:a}" max="${log?0:b}" step="${log?.1:st}"><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}"></div>`}
- $('ctl').innerHTML=h+`<div class="row" style="grid-template-columns:auto 1fr"><label for="shade">Shade soil by</label><select id="shade" style="grid-column:2"><option value="none">Nothing</option><option value="head">Total head</option><option value="pp">Pore pressure</option><option value="grad">Hydraulic gradient</option></select></div>`+[['fl','Flow lines'],['eq','Equipotential lines'],['lab','Head values on lines'],['anim','Animate the flow'],['trans','Transformed section (when kh ≠ kv)'],['mesh','Analysis mesh'],['boil','Sand boil when the toe is unsafe']].map(([k,l])=>`<label class="chk"><input type="checkbox" id="c-${k}">${l}</label>`).join('')+`<div id="mfh"><div id="w-mf"><label for="mf">Mesh density</label><div class="bar"><select id="mf"><option value="0.5">Coarse</option><option value="1">Normal</option><option value="2">Fine</option></select></div></div></div><div id="tsh"><div id="w-ts"><label for="ts">One second on screen shows</label><div class="bar"><select id="ts">${TS.map(o=>`<option value="${o[0]}">${o[1]} in the soil</option>`).join('')}</select><button id="tsf">Fit</button></div></div></div></div>`}
+ $('ctl').innerHTML=h+`<div class="row" style="grid-template-columns:auto 1fr"><label for="shade">Shade soil by</label><select id="shade" style="grid-column:2"><option value="none">Nothing</option><option value="head">Total head</option><option value="pp">Pore pressure</option><option value="grad">Hydraulic gradient</option></select></div>`+[['fl','Flow lines'],['eq','Equipotential lines'],['lab','Head values on lines'],['anim','Animate the flow'],['trans','Transformed section (when kh ≠ kv)'],['mesh','Analysis mesh'],['boil','Exit effect at the toe, graded by speed']].map(([k,l])=>`<label class="chk"><input type="checkbox" id="c-${k}">${l}</label>`).join('')+`<div id="mfh"><div id="w-mf"><label for="mf">Mesh density</label><div class="bar"><select id="mf"><option value="0.5">Coarse</option><option value="1">Normal</option><option value="2">Fine</option></select></div></div></div><div id="tsh"><div id="w-ts"><label for="ts">One second on screen shows</label><div class="bar"><select id="ts">${TS.map(o=>`<option value="${o[0]}">${o[1]} in the soil</option>`).join('')}</select><button id="tsf">Fit</button></div></div></div></div>`}
 function sync(){for(const [k] of F){const n=$('n-'+k),r=$('r-'+k);if(document.activeElement!==n)n.value=k==='k'?P.k.toExponential(1):P[k];r.value=k==='k'?Math.log10(P.k):P[k]}
  $('shade').value=V.shade;$('ts').value=V.ts;$('mf').value=V.mf;for(const k of['fl','eq','lab','anim','trans','mesh','boil'])$('c-'+k).checked=V[k];$('c-trans').disabled=P.r===1}
 for(const [k] of F){$('r-'+k).oninput=e=>{setP(k,k==='k'?10**+e.target.value:+e.target.value)};$('n-'+k).oninput=e=>{const v=+e.target.value,f=F.find(z=>z[0]===k);if(e.target.value!==''&&v>=f[2]&&v<=f[3])setP(k,v)};$('n-'+k).onblur=sync;for(const i of['r-','n-'])$(i+k).onchange=commit}
@@ -336,7 +348,7 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
  if(V.lab&&V.eq&&h>0&&!hideNet()){let lastx=-99;for(const e of net.eq){const l=e.l.reduce((a,z)=>z.length>a.length?z:a,[]);if(!l.length)continue;const p=l.reduce((a,z)=>z[1]>a[1]?z:a),x=SX(p[0]),y=Math.min(SY(-p[1]),gt)-12;if(x-lastx<40||x<20||x>W-20||y<g0+12)continue;lastx=x;text((P.lw+e.v*h).toFixed(1),x,y,'center',K.eq,K.soil,13)}}
  // piezometers
  piez=piez.filter(q=>q[1]<=P.T);for(const q of piez){const r=sample(sol,...q);if(!r)continue;const z=P.lw+r.phi*h,x=SX(q[0]),y=SY(-q[1]),y1=SY(z),top=Math.min(y1,g0)-22;c.lineWidth=9;c.strokeStyle=K.edge;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.lineWidth=6;c.strokeStyle=K.sky;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.strokeStyle=K.water;c.beginPath();c.moveTo(x,y);c.lineTo(x,y1);c.stroke();c.fillStyle=K.edge;c.beginPath();c.arc(x,y,6,0,7);c.fill();text(`${z.toFixed(1)} m`,x+10,y1,'left',K.ink,K.sky)}
- if(V.boil&&boil&&h>0&&!hideNet())drawBoil(t);
+ if(showBoil())drawBoil(t);else lastB=0;
  // handles
  for(const o of handles()){c.beginPath();c.arc(o.x,o.y,8,0,7);c.fillStyle=K.hd;c.fill();c.strokeStyle='#14212b';c.lineWidth=2;c.stroke();c.beginPath();if(o.c[0]==='n'){c.moveTo(o.x-3,o.y-1.5);c.lineTo(o.x,o.y-5);c.lineTo(o.x+3,o.y-1.5);c.moveTo(o.x-3,o.y+1.5);c.lineTo(o.x,o.y+5);c.lineTo(o.x+3,o.y+1.5)}else{c.moveTo(o.x-1.5,o.y-3);c.lineTo(o.x-5,o.y);c.lineTo(o.x-1.5,o.y+3);c.moveTo(o.x+1.5,o.y-3);c.lineTo(o.x+5,o.y);c.lineTo(o.x+1.5,o.y+3)}c.lineWidth=1.5;c.stroke()}
  // time scale of the moving dots
@@ -350,7 +362,7 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
   const i=Math.hypot(r.gx,r.gy)*h,v=Math.hypot(r.gx*P.r,r.gy)*h*P.k;
   tip.textContent=les()&&L.lv===0?`${y.toFixed(1)} m underground\nWater here pushes as hard\nas in a lake ${(hd+y).toFixed(1)} m deep`:les()&&(les().n&&L.lv<4)?`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(1)} m`:`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(2)} m\nPore pressure ${(GW*(hd+y)).toFixed(0)} kPa\nGradient ${i.toFixed(3)}\nDarcy velocity ${v?v.toExponential(1):0} m/s\nWater speed ${fmt(v/poro()*86400)} m/day`;if(V.mesh){const X=sol.X,Y=sol.Y,a=locate(X,IX(hover[0])),b=locate(Y,y);tip.textContent+=`\nCell ${fmt(X[a+1]-X[a])} × ${fmt(Y[b+1]-Y[b])} m`}tip.style.display='block';
   tip.style.left=(hover[0]+18+tip.offsetWidth>W?hover[0]-18-tip.offsetWidth:hover[0]+18)+'px';tip.style.top=cl(hover[1]+14,4,Hh-tip.offsetHeight-4)+'px'}else tip.style.display='none';
- if(((V.anim&&V.fl)||(V.boil&&boil&&!hideNet()))&&h>0&&!still.matches)ask()}
+ if(((V.anim&&V.fl)||showBoil())&&h>0&&!still.matches)ask()}
 const ro=new ResizeObserver(()=>{const b=$('stage').getBoundingClientRect(),d=devicePixelRatio||1,ow=W,oh=Hh;W=b.width;Hh=b.height;cv.width=W*d;cv.height=Hh*d;if(!userView)fit();else{ox+=(W-ow)/2;oy+=(Hh-oh)/2;shadeKey='';ask()}if(sol)readout()});
 /* ---------- lessons: P section, V view, ctl controls, out readouts, g goals, m choice question, n number question, tool ---------- */
 const mi=x=>`<mi>${x}</mi>`,mo=x=>`<mo>${x}</mo>`,mn=x=>`<mn>${x}</mn>`,mr=(...x)=>`<mrow>${x.join('')}</mrow>`,fr=(a,b)=>`<mfrac>${mr(a)}${mr(b)}</mfrac>`,sb=(a,b)=>`<msub>${mi(a)}${mi(b)}</msub>`,sq=x=>`<msup>${mr(x)}${mn(2)}</msup>`,rt=x=>`<msqrt>${x}</msqrt>`,EQ=(...x)=>`<div class="scroll"><math display="block">${x.join('')}</math></div>`,pd=(a,b)=>fr(mo('∂')+mi(a),mo('∂')+mi(b)),pd2=(a,b)=>fr(sq(mo('∂'))+mi(a),mo('∂')+sq(mi(b)));
@@ -374,9 +386,9 @@ const LEVELS=[
   b:'<p>If the soil under the dam is sand, engineers can push a wall down into the ground. It is called a <b>cutoff</b>. Water has to go around it, so its trip is longer and harder.</p>',
   g:[{t:'Lengthen the wall until a fifth of the seepage is gone',f:()=>results().q<=base0.q*.8,v:()=>Math.round((1-results().q/base0.q)*100)+'% gone'}],ok:'A longer path means slower water and less seepage.',
   m:{q:'The sand is 18 m deep and your wall is shorter. Why does water still get past?',o:[['It goes under the bottom of the wall',1,'Right. To stop nearly all of it, the wall must reach the solid layer below.'],['It goes straight through the wall',0,'The wall is watertight here. Follow the flow lines to its tip.'],['It goes over the dam',0,'The lake is lower than the top of the dam.']]}},
- {t:'When sand starts to boil',V:CALM,P:{hw:14,lw:0,D:.5,s1:0},ctl:['s2'],out:['of'],
-  b:'<p>On the right, water comes <b>up</b> out of the ground. If it rises too fast it lifts the sand grains, and the sand bubbles like boiling water, as it is doing beside the dam now. It is not hot at all. This can wash soil away from under a dam.</p><p>The safety number says how far we are from that. Below 1 is a disaster. Engineers like about 4 or more. Make the wall longer and watch the boil stop.</p>',
-  g:[{t:'Lengthen the wall at the right end until the safety number is at least 4',f:()=>results().fs>=4,v:()=>f1(results().fs)}],ok:'You made the water leave the ground more gently. That is real dam engineering.'}]},
+ {t:'When sand starts to boil',V:CALM,boil:1,P:{hw:14,lw:0,D:.5,s1:0},ctl:['hw','s2'],out:['oe','of'],
+  b:'<p>On the right, water comes <b>up</b> out of the ground. If it rises too fast it lifts the sand grains, and the sand bubbles like boiling water, as it is doing beside the dam now. It is not hot at all. This can wash soil away from under a dam.</p><p>The safety number says how far we are from that. Below 1 is a disaster. Engineers like about 4 or more. Raise the high water and the boil gets more violent. Make the wall longer and it calms down, step by step.</p>',
+  g:[{t:'With the high water at 14 m or more, lengthen the wall at the right end until the safety number is at least 4',f:()=>P.hw>=13.95&&results().fs>=4,v:()=>f1(results().fs)}],ok:'You made the water leave the ground more gently. That is real dam engineering.'}]},
 {id:'level-2',n:'Level 2',who:'Pressure, energy and one simple law. You need basic algebra.',s:[
  {t:'Pressure grows with depth',V:{...CALM,shade:'pp',anim:false,fl:false},P:{},ctl:['hw'],out:[],
   b:`<p>Still water presses harder the deeper you go. Every metre of depth adds 9.81 kPa.</p>${EQ(mi('u'),mo('='),sb('γ','w'),mi('h'))}<p>Here <i>γ</i><sub>w</sub> = 9.81 kN/m³ is the weight of a cubic metre of water. Darker soil in the drawing means higher pressure.</p>`,
