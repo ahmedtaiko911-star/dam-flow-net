@@ -58,7 +58,7 @@ h3{font-size:16px;font-weight:600;margin:0 0 6px}math{font-size:19px;margin:6px 
 #lctl{margin:14px 0}#lctl .row{margin-top:8px}#kl{margin:10px 0 0;padding-left:22px;font-size:15px}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-variant-numeric:tabular-nums}th{text-align:left;font-weight:500}td,th{padding:5px 4px;border-bottom:1px solid var(--line)}td:last-child,th:last-child:not(:first-child){text-align:right}
 #mh{width:100%;height:146px;display:block;margin-top:12px}#mh text{font-size:13px;fill:var(--ink)}#refs{margin-top:22px}#refs p{margin-bottom:6px}
-#w-ts{margin-top:10px;font-size:15px}#w-ts .bar{margin-top:4px;font-size:16px}
+#w-ts,#w-mf{margin-top:10px;font-size:15px}:is(#w-ts,#w-mf) .bar{margin-top:4px;font-size:16px}
 .pn{display:flex;gap:8px;margin:18px 0 0}#next{flex:1;background:var(--flow);color:var(--bg);border-color:var(--flow);font-weight:600}
 </style>
 <aside id="panel">
@@ -99,7 +99,7 @@ const F=[ // key,label,min,max,step,group
 ['Nd','Equipotential drops',4,40,1,'Drawing']];
 const DEF={hw:12,lw:2,crest:15,B:24,D:2,s1:6,x1:0,s2:0,x2:24,T:18,k:1e-5,r:1,g:20,Nd:14};
 const PRE=[{s1:0,s2:0},{s1:7,x1:0,s2:0},{s1:0,s2:7,x2:24},{s1:7,x1:0,s2:5,x2:24},{B:45,T:10,D:1,s1:4,x1:0,s2:3,x2:45},{r:9,s1:6}];
-const VIEW={shade:'head',fl:true,eq:true,lab:true,anim:false,trans:false,ts:259200};
+const VIEW={shade:'head',fl:true,eq:true,lab:true,anim:false,trans:false,ts:259200,mesh:false,mf:1};
 let P={...DEF},V={...VIEW},piez=[[-2,7]];
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
 function tidy(){
@@ -149,7 +149,8 @@ function solve(p,f=1,kf){
  const jb=Y.findIndex(y=>y>=p.D-1e-6),base=[];for(let i=0;i<nx;i++)if(under(i)){const q=(i*ny+jb)*4;base.push([X[i],C[q]],[X[i+1],C[q+1]])}
  const it=X.findIndex(x=>x>=b-1e-6),exit=R[it*ny]*2/dy(0);
  const finite=p.D>0||c.some(o=>Math.abs(o.x-b)<1e-6);
- return{X,Y,nx,ny,R,C,S,Q,a,b,c,act,base,exit,finite,Lx}}
+ let cells=0;for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)if(act(i,j))cells++;
+ return{cells,X,Y,nx,ny,R,C,S,Q,a,b,c,act,base,exit,finite,Lx}}
 function locate(A,v){let l=0,h=A.length-2;while(l<h){const m=(l+h+1)>>1;A[m]<=v?l=m:h=m-1}return l}
 function sample(s,x,y,i=locate(s.X,x),j=locate(s.Y,y)){
  if(x<=s.X[0]||x>=s.X[s.nx]||y<0||y>s.Y[s.ny]||!s.act(i,j))return null;
@@ -182,8 +183,8 @@ let mid=null,clock=0,lastT=0;
 /* ---------- state ---------- */
 let sol,net,geo='',hist=[],hi=-1;
 const H=()=>P.hw-P.lw;
-function update(){tidy();const g=[P.B,P.D,P.s1,P.x1,P.s2,P.x2,P.T,P.r].join();let ch=false;
- if(g!==geo){sol=solve(P);geo=g;ch=true}
+function update(){tidy();const g=[P.B,P.D,P.s1,P.x1,P.s2,P.x2,P.T,P.r,V.mf].join();let ch=false;
+ if(g!==geo){sol=solve(P,V.mf);geo=g;ch=true}
  if(ch||net.n!==P.Nd){net={n:P.Nd,eq:[],fl:[]};for(let i=1;i<P.Nd;i++)net.eq.push({v:1-i/P.Nd,l:contour(sol,'phi',1-i/P.Nd)});for(let i=1;i/P.Nd<sol.Q*.995;i++)net.fl.push(contour(sol,'psi',i/P.Nd));net.dots=net.fl.flat().map(timed)}
  if(ch)mid=timed(contour(sol,'psi',sol.Q/2).reduce((a,b)=>b.length>a.length?b:a))
  readout();sync();shadeKey='';check();ask()}
@@ -211,14 +212,15 @@ function go(d){if(!hist[hi+d])return;hi+=d;const o=JSON.parse(hist[hi]);P=o.P;V=
 /* ---------- controls ---------- */
 {let h='',g='';for(const [k,l,a,b,st,gr] of F){if(gr!==g){h+=(g?'</div>':'')+`<div class="grp"><h2>${gr}</h2><div id="g-${gr}"></div>`;g=gr}
  const log=k==='k';h+=`<div class="row" id="w-${k}"><label for="n-${k}">${l}</label><input type="range" id="r-${k}" aria-label="${l}" min="${log?-10:a}" max="${log?0:b}" step="${log?.1:st}"><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}"></div>`}
- $('ctl').innerHTML=h+`<div class="row" style="grid-template-columns:auto 1fr"><label for="shade">Shade soil by</label><select id="shade" style="grid-column:2"><option value="none">Nothing</option><option value="head">Total head</option><option value="pp">Pore pressure</option><option value="grad">Hydraulic gradient</option></select></div>`+[['fl','Flow lines'],['eq','Equipotential lines'],['lab','Head values on lines'],['anim','Animate the flow'],['trans','Transformed section (when kh ≠ kv)']].map(([k,l])=>`<label class="chk"><input type="checkbox" id="c-${k}">${l}</label>`).join('')+`<div id="tsh"><div id="w-ts"><label for="ts">One second on screen shows</label><div class="bar"><select id="ts">${TS.map(o=>`<option value="${o[0]}">${o[1]} in the soil</option>`).join('')}</select><button id="tsf">Fit</button></div></div></div></div>`}
+ $('ctl').innerHTML=h+`<div class="row" style="grid-template-columns:auto 1fr"><label for="shade">Shade soil by</label><select id="shade" style="grid-column:2"><option value="none">Nothing</option><option value="head">Total head</option><option value="pp">Pore pressure</option><option value="grad">Hydraulic gradient</option></select></div>`+[['fl','Flow lines'],['eq','Equipotential lines'],['lab','Head values on lines'],['anim','Animate the flow'],['trans','Transformed section (when kh ≠ kv)'],['mesh','Analysis mesh']].map(([k,l])=>`<label class="chk"><input type="checkbox" id="c-${k}">${l}</label>`).join('')+`<div id="mfh"><div id="w-mf"><label for="mf">Mesh density</label><div class="bar"><select id="mf"><option value="0.5">Coarse</option><option value="1">Normal</option><option value="2">Fine</option></select></div></div></div><div id="tsh"><div id="w-ts"><label for="ts">One second on screen shows</label><div class="bar"><select id="ts">${TS.map(o=>`<option value="${o[0]}">${o[1]} in the soil</option>`).join('')}</select><button id="tsf">Fit</button></div></div></div></div>`}
 function sync(){for(const [k] of F){const n=$('n-'+k),r=$('r-'+k);if(document.activeElement!==n)n.value=k==='k'?P.k.toExponential(1):P[k];r.value=k==='k'?Math.log10(P.k):P[k]}
- $('shade').value=V.shade;$('ts').value=V.ts;for(const k of['fl','eq','lab','anim','trans'])$('c-'+k).checked=V[k];$('c-trans').disabled=P.r===1}
+ $('shade').value=V.shade;$('ts').value=V.ts;$('mf').value=V.mf;for(const k of['fl','eq','lab','anim','trans','mesh'])$('c-'+k).checked=V[k];$('c-trans').disabled=P.r===1}
 for(const [k] of F){$('r-'+k).oninput=e=>{setP(k,k==='k'?10**+e.target.value:+e.target.value)};$('n-'+k).oninput=e=>{const v=+e.target.value,f=F.find(z=>z[0]===k);if(e.target.value!==''&&v>=f[2]&&v<=f[3])setP(k,v)};$('n-'+k).onblur=sync;for(const i of['r-','n-'])$(i+k).onchange=commit}
 function setP(k,v){const toe=P.x2===P.B;P[k]=v;if(k==='B'&&toe)P.x2=v;if(k==='hw'&&v>P.crest)P.crest=Math.ceil(v*2)/2;if(k==='lw'&&v>P.hw)P.lw=P.hw;update()}
+$('mf').onchange=e=>{V.mf=+e.target.value;update();commit()};
 $('ts').onchange=e=>{V.ts=+e.target.value;ask();commit()};$('tsf').onclick=()=>{fitTime();sync();ask();commit()};
 $('shade').onchange=e=>{V.shade=e.target.value;shadeKey='';ask();commit()};
-for(const k of['fl','eq','lab','anim','trans'])$('c-'+k).onchange=e=>{V[k]=e.target.checked;shadeKey='';if(k==='trans')fit();if(k==='anim'&&V.anim){fitTime();sync()}ask();commit()};
+for(const k of['fl','eq','lab','anim','trans','mesh'])$('c-'+k).onchange=e=>{V[k]=e.target.checked;shadeKey='';if(k==='trans')fit();if(k==='anim'&&V.anim){fitTime();sync()}ask();commit()};
 $('preset').onchange=e=>{if(e.target.value==='')return;P={...DEF,...PRE[e.target.value]};piez=[];e.target.value='';update();fit();commit()};
 $('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);$('clearp').onclick=()=>{piez=[];ask();commit()};
 $('copy').onclick=async e=>{const r=results(),b=e.target,t=['Dam flow net',...F.map(f=>`${f[1]}: ${P[f[0]]}`),'',`Head difference: ${H().toFixed(2)} m`,`Seepage: ${fmt(r.q)} m³/day per m`,`Nf / Nd: ${r.Nf.toFixed(2)} / ${P.Nd}`,`Uplift force: ${r.U.toFixed(0)} kN/m at ${r.xu.toFixed(2)} m from heel`,`Exit gradient: ${sol.finite?r.ie.toFixed(3):'infinite (surface toe)'}`,`Critical gradient: ${r.ic.toFixed(3)}`,`Piping safety factor: ${sol.finite&&H()?r.fs.toFixed(2):'n/a'}`].join('\n');
@@ -280,6 +282,10 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
  // soil
  c.fillStyle=K.soil;c.fillRect(0,g0,W,gt-g0);c.save();c.beginPath();c.rect(0,g0,W,gt-g0);c.clip();
  if(V.shade!=='none')shade();
+ if(V.mesh){const{X,Y,nx,ny,b:hb}=sol,x0=SX(X[0]),x1=SX(X[nx]);c.strokeStyle=K.ink;c.globalAlpha=.34;c.lineWidth=.8;c.beginPath();
+  for(const x of X){const p=SX(x);if(p<-1||p>W+1)continue;const y=Math.abs(x)<hb-1e-6?P.D:0;c.moveTo(p,SY(-y));c.lineTo(p,gt)}
+  for(const y of Y){const p=SY(-y);if(p<-1||p>Hh+1)continue;c.moveTo(Math.max(0,x0),p);c.lineTo(Math.min(W,x1),p)}c.stroke();c.globalAlpha=1;
+  const m=hover&&!act&&!hideNet()&&sample(sol,IX(hover[0]),-IZ(hover[1]));if(m){const i=locate(X,IX(hover[0])),j=locate(Y,-IZ(hover[1]));c.fillStyle=K.hd;c.globalAlpha=.6;c.fillRect(SX(X[i]),SY(-Y[j]),SX(X[i+1])-SX(X[i]),SY(-Y[j+1])-SY(-Y[j]));c.globalAlpha=1}}
  c.lineJoin='round';
  if(h>0&&!hideNet()){if(V.eq){c.strokeStyle=K.eq;c.lineWidth=1.6;for(const e of net.eq)for(const l of e.l){path(l);c.stroke()}}
  if(V.fl){c.strokeStyle=K.flow;c.lineWidth=2;for(const f of net.fl)for(const l of f){path(l);c.stroke()}
@@ -312,13 +318,14 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
  for(const o of handles()){c.beginPath();c.arc(o.x,o.y,8,0,7);c.fillStyle=K.hd;c.fill();c.strokeStyle='#14212b';c.lineWidth=2;c.stroke();c.beginPath();if(o.c[0]==='n'){c.moveTo(o.x-3,o.y-1.5);c.lineTo(o.x,o.y-5);c.lineTo(o.x+3,o.y-1.5);c.moveTo(o.x-3,o.y+1.5);c.lineTo(o.x,o.y+5);c.lineTo(o.x+3,o.y+1.5)}else{c.moveTo(o.x-1.5,o.y-3);c.lineTo(o.x-5,o.y);c.lineTo(o.x-1.5,o.y+3);c.moveTo(o.x+1.5,o.y-3);c.lineTo(o.x+5,o.y);c.lineTo(o.x+1.5,o.y+3)}c.lineWidth=1.5;c.stroke()}
  // time scale of the moving dots
  if(V.anim&&V.fl&&h>0&&!hideNet()&&!still.matches){const px=mid.len*s*rate()*V.ts/mid.T;text(`1 second = ${TS.find(o=>o[0]===V.ts)?.[1]??''}`,14,24,'left',K.ink,K.sky,15);const n=fast?'Real water is faster than the dots':px<1.5?'Too slow to see at this time scale':'';if(n)text(n,14,44,'left',K.eq,K.sky,14)}else lastT=0;
+ if(V.mesh)text(`${sol.cells.toLocaleString('en')} cells (${sol.nx} × ${sol.ny} grid)`,14,V.anim&&V.fl&&h>0&&!still.matches?66:24,'left',K.ink,K.sky,15);
  // scale bar
  {let m=100/s,e=10**Math.floor(Math.log10(m));m=(m/e>=5?5:m/e>=2?2:1)*e;c.fillStyle=K.sky;c.fillRect(12,Hh-42,m*s+20,32);c.strokeStyle=K.ink;c.lineWidth=2;c.beginPath();c.moveTo(22,Hh-22);c.lineTo(22,Hh-16);c.lineTo(22+m*s,Hh-16);c.lineTo(22+m*s,Hh-22);c.stroke();text(+m.toPrecision(2)+' m'+(xf()!==1?' (vertical)':''),22+m*s/2,Hh-30,'center',K.ink,K.sky,13)}
  // probe
  const tip=$('tip'),r=hover&&!act&&!hideNet()&&sample(sol,IX(hover[0]),-IZ(hover[1]));
  if(r){const y=-IZ(hover[1]),hd=P.lw+r.phi*h;c.save();c.beginPath();c.rect(0,g0,W,gt-g0);c.clip();if(h>0){c.lineWidth=3.5;c.strokeStyle=K.flow;for(const l of contour(sol,'psi',r.psi)){path(l);c.stroke()}c.strokeStyle=K.eq;for(const l of contour(sol,'phi',r.phi)){path(l);c.stroke()}}c.restore();
   const i=Math.hypot(r.gx,r.gy)*h,v=Math.hypot(r.gx*P.r,r.gy)*h*P.k;
-  tip.textContent=les()&&L.lv===0?`${y.toFixed(1)} m underground\nWater here pushes as hard\nas in a lake ${(hd+y).toFixed(1)} m deep`:les()&&(les().n&&L.lv<4)?`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(1)} m`:`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(2)} m\nPore pressure ${(GW*(hd+y)).toFixed(0)} kPa\nGradient ${i.toFixed(3)}\nDarcy velocity ${v?v.toExponential(1):0} m/s\nWater speed ${fmt(v/poro()*86400)} m/day`;tip.style.display='block';
+  tip.textContent=les()&&L.lv===0?`${y.toFixed(1)} m underground\nWater here pushes as hard\nas in a lake ${(hd+y).toFixed(1)} m deep`:les()&&(les().n&&L.lv<4)?`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(1)} m`:`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(2)} m\nPore pressure ${(GW*(hd+y)).toFixed(0)} kPa\nGradient ${i.toFixed(3)}\nDarcy velocity ${v?v.toExponential(1):0} m/s\nWater speed ${fmt(v/poro()*86400)} m/day`;if(V.mesh){const X=sol.X,Y=sol.Y,a=locate(X,IX(hover[0])),b=locate(Y,y);tip.textContent+=`\nCell ${fmt(X[a+1]-X[a])} × ${fmt(Y[b+1]-Y[b])} m`}tip.style.display='block';
   tip.style.left=(hover[0]+18+tip.offsetWidth>W?hover[0]-18-tip.offsetWidth:hover[0]+18)+'px';tip.style.top=cl(hover[1]+14,4,Hh-tip.offsetHeight-4)+'px'}else tip.style.display='none';
  if(V.anim&&V.fl&&h>0&&!still.matches)ask()}
 const ro=new ResizeObserver(()=>{const b=$('stage').getBoundingClientRect(),d=devicePixelRatio||1,ow=W,oh=Hh;W=b.width;Hh=b.height;cv.width=W*d;cv.height=Hh*d;if(!userView)fit();else{ox+=(W-ow)/2;oy+=(Hh-oh)/2;shadeKey='';ask()}if(sol)readout()});
@@ -403,8 +410,8 @@ const LEVELS=[
  {t:'Verify against conformal mapping',V:NET,P:{D:0,s1:0,B:20,T:10,x2:20},ctl:['B','T'],out:[],tool:'exact',
   b:`<p>For a flat base on the surface, a Schwarz–Christoffel map takes the layer to a rectangle and gives the discharge exactly, with <i>K</i> the complete elliptic integral of the first kind:</p>${EQ(fr(mi('q'),mi('kH')),mo('='),fr(mi('K(m′)'),mn(2)+mi('K(m)')),mo(','),mo('  '),mi('m'),mo('='),mi('tanh'),fr(mi('πB'),mn(4)+mi('T')))}<p>Here <i>m</i> is the modulus and <i>m</i>' = √(1 − <i>m</i>²).</p>`,
   m:{q:'With T fixed, what does q do as the base width B tends to zero?',o:[['Grows without limit, logarithmically',1,'Yes. K(m) tends to π/2 while K(m′) grows like ln(4/m).'],['Tends to a finite value',0,'Reduce B with the slider and follow K(m′) as m tends to zero.'],['Grows like 1/B',0,'Too fast. K(m′) has only a logarithmic singularity.']]}},
- {t:'Singularities and mesh refinement',V:{...NET,shade:'grad'},P:{D:0,s1:0},ctl:['D'],out:['oi'],tool:'mesh',
-  b:`<p>At a surface toe the boundary switches from fixed head to no flow along a straight line. Locally</p>${EQ(mi('h'),mo('−'),sb('h','2'),mo('∼'),mi('A'),rt(mi('r')),mo(','),mo('  '),mo('|∇'),mi('h'),mo('|∼'),fr(mn(1),rt(mi('r'))))}<p>so no mesh can converge on the exit gradient, while discharge converges well. Cutoff tips have the same √<i>r</i> form. Run the study with <i>D</i> = 0, then with <i>D</i> = 2 m.</p>`,
+ {t:'Singularities and mesh refinement',V:{...NET,shade:'grad',mesh:true},P:{D:0,s1:0},ctl:['D'],out:['oi'],tool:'mesh',
+  b:`<p>At a surface toe the boundary switches from fixed head to no flow along a straight line. Locally</p>${EQ(mi('h'),mo('−'),sb('h','2'),mo('∼'),mi('A'),rt(mi('r')),mo(','),mo('  '),mo('|∇'),mi('h'),mo('|∼'),fr(mn(1),rt(mi('r'))))}<p>so no mesh can converge on the exit gradient, while discharge converges well. Cutoff tips have the same √<i>r</i> form. The mesh on the drawing is finest where the solution changes fastest. Run the study with <i>D</i> = 0, then with <i>D</i> = 2 m.</p>`,
   g:[{t:'Run the study at D = 0',f:()=>!!meshRan[0]},{t:'Run it again with D of 1 m or more',f:()=>!!meshRan[1]}],ok:'With embedment the gradient at the surface is finite and settles as the mesh is refined.',
   n:{q:()=>'At D = 0, by what factor should the gradient in the first cell grow each time the cell size is halved?',u:'',a:()=>Math.SQRT2,w:()=>'It scales with 1/√r, so halving r multiplies it by √2 = 1.41'}},
  {t:'Anisotropy without orthogonality',V:NET,P:{r:9},ctl:['r'],out:['on','oq'],act:[['Switch real / transformed section',()=>{V.trans=!V.trans;fit()}]],
@@ -436,13 +443,13 @@ function mark(p){(L.done[key()]??={})[p]=1;saveL();nav()}
 function nav(){$('lv').querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===L.lv);const n=LEVELS[i].s.filter((_,j)=>isDone(i,j)).length;b.lastChild.textContent=` ${n}/${LEVELS[i].s.length}`});
  $('steps').querySelectorAll('button').forEach((b,i)=>{b.className=isDone(L.lv,i)?'d':'';b.setAttribute('aria-label',`Lesson ${i+1}: ${LEVELS[L.lv].s[i].t}${isDone(L.lv,i)?', done':''}`);b.toggleAttribute('aria-current',i===L.st)})}
 function render(){const s=les(),w=!s;if(s?.m&&!s.m.z){const o=s.m.o,n=[1,0,2,1,2,0][(L.st+L.lv)%6];s.m.o=[...o.slice(3-n),...o.slice(0,3-n)];s.m.z=1}$('tl').setAttribute('aria-pressed',!w);$('tw').setAttribute('aria-pressed',w);for(const e of document.querySelectorAll('.wk'))e.hidden=!w;$('learn').hidden=w;$('lend').hidden=w;
- for(const [k,,,,,g] of F)$('g-'+g).append($('w-'+k));$('tsh').append($('w-ts'));
+ for(const [k,,,,,g] of F)$('g-'+g).append($('w-'+k));$('tsh').append($('w-ts'));$('mfh').append($('w-mf'));
  for(const e of document.querySelectorAll('dl>div'))e.hidden=!w&&!s.out.includes(e.querySelector('dd').id);document.querySelector('dl').hidden=!w&&!s.out.length;$('verdict').hidden=!w&&!s.out.includes('of');$('upw').hidden=!w&&!s.up;
  if(w){saveL();readout();ask();return}
  const l=LEVELS[L.lv];$('who').textContent=l.who;$('steps').innerHTML=l.s.map((_,i)=>`<button>${i+1}</button>`).join('');$('steps').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>openStep(L.lv,i));
  $('lesson').innerHTML=`<h2>${s.t}</h2>${s.b}`+(s.g?`<div class="box"><h3>Try it</h3><ul class="goal">${s.g.map((g,i)=>`<li id="g${i}"><span></span><b></b></li>`).join('')}</ul><p id="gok" aria-live="polite"></p></div>`:'');
  $('lctl').innerHTML=(s.soils?'<div class="bar" id="soils"></div>':'')+(s.act||[]).map((a,i)=>`<div class="bar"><button id="act${i}">${a[0]}</button></div>`).join('')+(TOOL[s.tool]?.h||'');
- for(const k of s.ctl)$('lctl').append($('w-'+k));if(s.V.anim)$('lctl').append($('w-ts'));(s.act||[]).forEach((a,i)=>$('act'+i).onclick=()=>{a[1]();shadeKey='';check();ask();commit()});
+ for(const k of s.ctl)$('lctl').append($('w-'+k));if(s.V.anim)$('lctl').append($('w-ts'));if(s.V.mesh)$('lctl').append($('w-mf'));(s.act||[]).forEach((a,i)=>$('act'+i).onclick=()=>{a[1]();shadeKey='';check();ask();commit()});
  if(s.soils)for(const [n,k] of[['Gravel',1e-2],['Sand',1e-4],['Silt',1e-6],['Clay',1e-9]]){const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>{setP('k',k);commit()};$('soils').append(b)}
  TOOL[s.tool]?.i?.();
  $('ask').innerHTML=(s.n?`<div class="box"><h3>Work it out</h3><p id="nq"></p><form id="nf"><input id="nv" type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer"><span>${s.n.u}</span><button>Check</button><button type="button" id="ns">Show working</button></form><p id="nr" aria-live="polite"></p></div>`:'')+(s.m?`<div class="box"><h3>Question</h3><p>${s.m.q}</p><div id="mo">${s.m.o.map(o=>`<button>${o[0]}</button>`).join('')}</div><p id="mr" aria-live="polite"></p></div>`:'');

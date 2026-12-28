@@ -7,7 +7,7 @@ An interactive flow net for seepage under a concrete dam, with guided lessons at
 Open `index.html` in a current version of Chrome, Edge or Firefox. It works offline, except that the text font falls back to a system one.
 
 - **Learn:** 25 lessons at five levels, with tasks checked against the live model, questions, and flow net sketching. Link to a level with `#level-1` to `#level-5`.
-- **Workbench:** drag or type the water levels, base, cutoffs and soil. Results include seepage, uplift, exit gradient and piping safety factor. Zoom with the wheel, a pinch or the buttons.
+- **Workbench:** drag or type the water levels, base, cutoffs and soil. Results include seepage, uplift, exit gradient and piping safety factor. Zoom with the wheel, a pinch or the buttons. The analysis mesh can be shown, at three densities.
 
 Progress and the workbench section are stored in the browser only.
 
