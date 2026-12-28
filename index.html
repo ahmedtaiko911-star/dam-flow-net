@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Dam flow net explorer</title>
-<meta name="claude:search" content="Interactive flow net lessons and calculator for seepage under a dam. Drag the high and low water levels, cutoff walls, base and impervious layer and the equipotentials and flow lines are solved again live, with zoom and pan. Shows seepage, uplift pressure, exit gradient and piping safety, with piezometers you can place. Guided lessons at five levels, from age 11 to master's, use tasks, sketching and questions checked against the live model.">
+<meta name="claude:search" content="Interactive flow net lessons and calculator for seepage under a dam. Drag the high and low water levels, cutoff walls, base and impervious layer and the equipotentials and flow lines are solved again live, with zoom and pan. Shows seepage, uplift pressure, exit gradient and piping safety, with piezometers you can place. Guided lessons at five levels, from first ideas to advanced theory, use tasks, sketching and questions checked against the live model.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -310,7 +310,7 @@ const f1=v=>v.toFixed(1),f2=v=>v.toFixed(2);
 const TRUE={r:6,k:2e-5};let TR=null;const truth=()=>TR??=(()=>{const p={...DEF,...TRUE,s1:8},z=solve(p);return{a:2+10*sample(z,-18,6).phi,b:2+10*sample(z,14.5,5).phi,q:p.k*Math.sqrt(p.r)*10*z.Q*86400}})();
 const headAt=(x,y)=>P.lw+H()*(sample(sol,x,y)?.phi??0);
 const LEVELS=[
-{id:'ages-11-14',n:'Ages 11–14',who:'No formulas. What water does under a dam, and how to stop it.',s:[
+{id:'level-1',n:'Level 1',who:'No formulas. What water does under a dam, and how to stop it.',s:[
  {t:'Water sneaks under the dam',V:CALM,P:{},ctl:['lw'],out:['oh','oq'],
   b:'<p>Soil looks solid, but it is full of tiny gaps between the grains. Water can creep through them.</p><p>The lake on the left is higher than the water on the right, so water squeezes down, under the dam, and up the other side. The moving dots show the paths it takes. These paths are called <b>flow lines</b>.</p>',
   g:[{t:'Drag the low water up until the seepage stops',f:()=>H()<.05}],ok:'With both sides level there is nothing to push the water, so it stays still.'},
@@ -328,7 +328,7 @@ const LEVELS=[
  {t:'When sand starts to boil',V:CALM,P:{hw:14,lw:0,D:.5,s1:0},ctl:['s2'],out:['of'],
   b:'<p>On the right, water comes <b>up</b> out of the ground. If it rises too fast it lifts the sand grains, and the sand bubbles like boiling water. This can wash soil away from under a dam.</p><p>The safety number says how far we are from that. Below 1 is a disaster. Engineers like about 4 or more.</p>',
   g:[{t:'Lengthen the wall at the right end until the safety number is at least 4',f:()=>results().fs>=4,v:()=>f1(results().fs)}],ok:'You made the water leave the ground more gently. That is real dam engineering.'}]},
-{id:'ages-15-18',n:'Ages 15–18',who:'Pressure, energy and one simple law. You need basic algebra.',s:[
+{id:'level-2',n:'Level 2',who:'Pressure, energy and one simple law. You need basic algebra.',s:[
  {t:'Pressure grows with depth',V:{...CALM,shade:'pp',anim:false,fl:false},P:{},ctl:['hw'],out:[],
   b:`<p>Still water presses harder the deeper you go. Every metre of depth adds 9.81 kPa.</p>${EQ(mi('u'),mo('='),sb('γ','w'),mi('h'))}<p>Here <i>γ</i><sub>w</sub> = 9.81 kN/m³ is the weight of a cubic metre of water. Darker soil in the drawing means higher pressure.</p>`,
   n:{q:()=>`The lake is ${f1(P.hw)} m deep. What is the pressure on its bed?`,u:'kPa',a:()=>GW*P.hw,w:()=>`9.81 × ${f1(P.hw)} = ${f1(GW*P.hw)} kPa`}},
@@ -342,7 +342,7 @@ const LEVELS=[
  {t:'A contour map for water',V:NET,P:{},ctl:['hw','lw'],out:['oh'],
   b:'<p>The red lines join points with the same total head, like contours joining points of equal height on a hiking map. They are <b>equipotential lines</b>, and the number on each is its head in metres.</p><p>The blue flow lines run straight down the slope of that map.</p>',
   m:{q:'In uniform soil, at what angle do the red and blue lines cross?',o:[['Always 90°',1,'Yes. The steepest way down always crosses a contour at a right angle.'],['Always 45°',0,'Zoom in on any crossing and look again.'],['It depends on the water levels',0,'Drag the levels. The labels change, but the lines do not move.']]}}]},
-{id:'undergraduate',n:'Undergraduate',who:'The soil mechanics flow net: sketch it, then calculate with it.',s:[
+{id:'level-3',n:'Level 3',who:'The soil mechanics flow net: sketch it, then calculate with it.',s:[
  {t:'Boundary conditions first',V:NET,P:{},ctl:['D','s1'],out:['on'],
   b:'<p>A flow net has two families of curves, meeting at right angles and forming curvilinear squares. Before drawing one, identify the edges:</p><ul><li>A submerged, permeable surface has constant total head, so it is an <b>equipotential</b>.</li><li>An impervious surface cannot be crossed, so it is a <b>flow line</b>.</li></ul>',
   m:{q:'Which boundary is an equipotential?',o:[['The upstream ground surface',1,'Correct. Every point on it has total head equal to the lake level.'],['The base of the dam',0,'Water cannot cross the base, so it follows it. That makes it a flow line.'],['The top of the impervious layer',0,'No flow crosses it, so it is the last flow line.']]}},
@@ -363,7 +363,7 @@ const LEVELS=[
   b:`<p>Layered soil often carries water more easily sideways. The net is then not made of squares. Shrink horizontal distances by the <b>square root</b> of the permeability ratio and the squares return:</p>${EQ(mi('x′'),mo('='),mi('x'),mo('×'),fr(rt(sb('k','v')),rt(sb('k','h'))),mo(','),mo('  '),mi('k′'),mo('='),rt(sb('k','h')+sb('k','v')))}<p>Draw the net on the transformed section, use <i>k</i>' for the seepage, then stretch it back.</p>`,
   g:[{t:'View the transformed section',f:()=>V.trans&&P.r>1}],ok:'The lines cross at right angles again.',
   n:{q:()=>'The base is 24 m wide and kh = 9 kv. How wide is it on the transformed section?',u:'m',a:()=>8,w:()=>'√kv / √kh = √1 / √9 = 1/3, so the width is 24 × 1/3 = 8 m',h:v=>Math.abs(v-24/9)<.06?'That is 24 ÷ 9. Take the square root of the ratio first: √9 = 3.':''}}]},
-{id:'design',n:'Final-year design',who:'Choose dimensions, meet criteria and compare methods.',s:[
+{id:'level-4',n:'Level 4',who:'Choose dimensions, meet criteria and compare methods.',s:[
  {t:'Upstream or downstream cutoff?',V:NET,P:{s1:0,s2:0,x2:24},ctl:['s1','s2'],out:['oq','ou','oi','of'],up:1,
   b:'<p>Try 8 m at the heel, then 8 m at the toe. The seepage is the same by symmetry, but the uplift and exit gradient are not. An upstream wall loses head before the water reaches the base. A downstream wall holds pressure under it.</p>',
   m:{q:'What does a cutoff at the toe do?',o:[['Lowers exit gradient, raises uplift',1,'Yes. That is why it is often paired with a heel cutoff or drains.'],['Lowers both',0,'Watch the uplift force while you lengthen the toe wall.'],['Raises exit gradient, lowers uplift',0,'That is the reverse. Compare the two numbers with 0 m and 8 m.']]}},
@@ -377,7 +377,7 @@ const LEVELS=[
   b:`<p>Before computers, designers used an empirical check. Lane (1935) counted vertical contact fully and horizontal contact at one third:</p>${EQ(sb('C','w'),mo('='),fr(mo('Σ')+mi('V')+mo('+')+fr(mn(1),mn(3))+mo('Σ')+mi('H'),mi('ΔH')))}<p>Both faces of each cutoff count, and so does the embedment at each end. His suggested minimums: very fine sand or silt 8.5, fine sand 7, medium sand 6, coarse sand 5, fine gravel 4.</p>`,
   n:{q:()=>`Cutoffs are ${P.s1} m and ${P.s2} m, embedment ${P.D} m, base ${P.B} m, ΔH = ${f1(H())} m. Find the ratio.`,u:'',a:()=>lane(),w:()=>`(2×${P.D} + 2×${P.s1} + 2×${P.s2} + ${P.B}/3) / ${f1(H())} = ${f2(lane())}`},
   m:{q:'This section fails Lane’s limit even for fine gravel. What does the flow net add to that verdict?',o:[['The actual exit gradient, which depends on where the creep length is',1,'Right. Lane’s ratio ignores position, so a heel wall and a toe wall of equal length score the same.'],['Nothing, both are the same calculation',0,'Swap the two cutoff lengths. The ratio stays, but the piping safety factor moves.'],['Proof that Lane’s limits are always wrong',0,'They are empirical and cautious, drawn from many real dams. The two checks answer different questions.']]}}]},
-{id:'masters',n:'Master’s',who:'Theory, verification, numerics, uncertainty and calibration.',s:[
+{id:'level-5',n:'Level 5',who:'Theory, verification, numerics, uncertainty and calibration.',s:[
  {t:'The boundary value problem',V:NET,P:{},ctl:['s1','D'],out:['on'],
   b:`<p>Combine continuity with Darcy’s law for a homogeneous, isotropic soil and head is harmonic. The stream function <i>ψ</i> is its harmonic conjugate:</p>${EQ(pd2('h','x'),mo('+'),pd2('h','z'),mo('='),mn(0))}${EQ(mi('k'),pd('h','x'),mo('='),pd('ψ','z'),mo(','),mo('  '),mi('k'),pd('h','z'),mo('='),mo('−'),pd('ψ','x'))}<p>These Cauchy–Riemann relations (signs depend on convention) force the two families to be orthogonal, and swap the type of condition on each boundary.</p><p>This page solves for <i>h</i> by finite volumes, then sums face fluxes to get <i>ψ</i>, so mass is conserved to rounding error.</p>`,
   m:{q:'On the dam base, what conditions apply?',o:[['∂h/∂n = 0 and ψ constant',1,'Yes. Neumann for h becomes Dirichlet for ψ.'],['h constant and ∂ψ/∂n = 0',0,'That pair belongs to the submerged ground surfaces.'],['h constant and ψ constant',0,'Both would over-specify the problem. A Laplace problem takes one condition per boundary point.']]}},
@@ -430,7 +430,7 @@ function render(){const s=les(),w=!s;if(s?.m&&!s.m.z){const o=s.m.o,n=[1,0,2,1,2
  if(s.n){$('nq').textContent=s.n.q();$('nf').onsubmit=e=>{e.preventDefault();const v=parseFloat($('nv').value.replace(',','.').replace(/\s*[x×*]\s*10\^?/i,'e')),a=s.n.a(),r=$('nr');if(!isFinite(v)){r.textContent='Type a number, such as 0.5 or 5e-5.';return}const ok=Math.abs(v-a)<=Math.abs(a)*.04;r.className=ok?'y':'x';r.textContent=ok?'Correct. '+s.n.w():s.n.h?.(v)?s.n.h(v):Math.abs(v/a)>9||Math.abs(v/a)<.11?'Far off. Check the units and powers of ten.':v>a?'Too high. Try again.':'Too low. Try again.';if(ok)mark('n')};$('ns').onclick=()=>{$('nr').className='';$('nr').textContent=s.n.w()}}
  if(s.m)$('mo').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const o=s.m.o[i];$('mo').querySelectorAll('button').forEach(z=>z.className='');b.className=o[1]?'y':'x';$('mr').className=o[1]?'y':'x';$('mr').textContent=o[2];if(o[1])mark('m')});
  $('refs').hidden=!l.ref;$('refs').innerHTML=l.ref?'<h3>Further reading</h3>'+l.ref.map(r=>`<p>${r}</p>`).join(''):'';
- $('prev').disabled=L.st===0&&L.lv===0;const last=L.st===l.s.length-1;$('next').textContent=last?(L.lv<LEVELS.length-1?'Next level: '+LEVELS[L.lv+1].n:'Open the workbench'):'Next lesson';
+ $('prev').disabled=L.st===0&&L.lv===0;const last=L.st===l.s.length-1;$('next').textContent=last?(L.lv<LEVELS.length-1?'Next: '+LEVELS[L.lv+1].n:'Open the workbench'):'Next lesson';
  loaded=true;nav();check();readout();saveL();$('panel').scrollTop=0;const h='#'+l.id;if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}}
 function check(){const s=les();if(!s||!$('lesson').firstChild||!loaded)return;
  if(s.soils)$('soils')?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===P.k));
