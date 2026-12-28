@@ -66,7 +66,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-va
 <div class="tabs"><button id="tl">Learn</button><button id="tw">Workbench</button></div>
 <section id="learn"><div id="lv" role="group" aria-label="Level"></div><p id="who"></p><div id="steps" role="group" aria-label="Lessons"></div><div id="lesson"></div><div id="lctl"></div></section>
 <p class="wk" style="margin-top:12px">Drag the round handles on the section, or type values here. Click in the soil to place a piezometer.</p>
-<div class="bar wk"><select id="preset" aria-label="Preset section"><option value="">Load a preset…</option><option value="0">Dam only</option><option value="1">Upstream cutoff</option><option value="2">Downstream cutoff</option><option value="3">Cutoffs at both ends</option><option value="4">Long apron, shallow soil</option><option value="5">Layered soil, kh = 9 kv</option><option value="6">Boiling toe (unsafe)</option></select>
+<div class="bar wk"><select id="preset" aria-label="Preset section"><option value="">Load a preset…</option><option value="0">Dam only</option><option value="1">Upstream cutoff</option><option value="2">Downstream cutoff</option><option value="3">Cutoffs at both ends</option><option value="4">Long apron, shallow soil</option><option value="5">Layered soil, kh = 9 kv</option><option value="6">Boiling toe (unsafe)</option><option value="7">Lower downstream bed</option><option value="8">Raised upstream bed (silt)</option></select>
 <button id="undo">Undo</button><button id="redo">Redo</button></div>
 <dl>
 <div><dt>Seepage per metre</dt><dd id="oq"></dd></div>
@@ -85,27 +85,30 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-va
 <div id="ctl" class="wk"></div>
 <div class="bar wk"><button id="copy">Copy results</button><button id="clearp">Clear piezometers</button></div>
 <h2 class="wk">Basis</h2>
-<p class="wk">Steady 2D seepage (Laplace) in homogeneous soil, solved by finite volumes. The dam, cutoffs and lower layer are impervious, and ground level is the datum. Flow lines are spaced to form curvilinear squares, so the last channel is usually a fraction. The moving dots travel at the pore water speed, <i>v</i> = <i>ki</i>/<i>n</i>, with porosity <i>n</i> taken from the unit weight for grains of specific gravity 2.67. The effect at the toe is graded by exit speed against the critical speed, <i>k</i> <i>i</i><sub>c</sub>/<i>n</i>: gentle from 0.25, grains stirring from 0.5, sand boil from 1, strong from 1.5, violent from 2.5. The speed and width are calculated. The bands above 1 and the motion are illustrative, and small boils are drawn enlarged. For a toe on the surface, the speed is the mean over the first 0.5 m. For study and preliminary checks, not final design.</p>
+<p class="wk">Steady 2D seepage (Laplace) in homogeneous soil, solved by finite volumes. The dam, cutoffs and lower layer are impervious, and every level is measured from level 0. The upstream and downstream beds can differ, each is flat, and the base stays at or below both. Flow lines are spaced to form curvilinear squares, so the last channel is usually a fraction. The moving dots travel at the pore water speed, <i>v</i> = <i>ki</i>/<i>n</i>, with porosity <i>n</i> taken from the unit weight for grains of specific gravity 2.67. The effect at the toe is graded by exit speed against the critical speed, <i>k</i> <i>i</i><sub>c</sub>/<i>n</i>: gentle from 0.25, grains stirring from 0.5, sand boil from 1, strong from 1.5, violent from 2.5. The speed and width are calculated. The bands above 1 and the motion are illustrative, and small boils are drawn enlarged. For a toe on the surface, the speed is the mean over the first 0.5 m. For study and preliminary checks, not final design.</p>
 </aside>
 <script>
 {
 const $=i=>document.getElementById(i),GW=9.81;
 /* ---------- parameters ---------- */
 const F=[ // key,label,min,max,step,group
-['hw','High water level (m)',0,40,.1,'Water'],['lw','Low water level (m)',0,40,.1,'Water'],
-['crest','Dam crest height (m)',3,42,.5,'Dam'],['B','Base width (m)',4,80,.5,'Dam'],['D','Base embedment (m)',0,10,.5,'Dam'],
+['hw','High water level (m)',-10,40,.1,'Water'],['lw','Low water level (m)',-10,40,.1,'Water'],
+['zu','Upstream bed level (m)',-10,25,.5,'Bed levels'],['zd','Downstream bed level (m)',-10,25,.5,'Bed levels'],
+['crest','Dam crest level (m)',3,42,.5,'Dam'],['B','Base width (m)',4,80,.5,'Dam'],['D','Base depth below level 0 (m)',0,10,.5,'Dam'],
 ['s1','Upstream cutoff length (m)',0,35,.5,'Cutoff walls'],['x1','Its distance from heel (m)',0,80,.5,'Cutoff walls'],
 ['s2','Downstream cutoff length (m)',0,35,.5,'Cutoff walls'],['x2','Its distance from heel (m)',0,80,.5,'Cutoff walls'],
-['T','Depth to impervious layer (m)',3,40,.5,'Soil'],['k','Vertical permeability kv (m/s)',1e-10,1,'any','Soil'],['r','Ratio kh / kv',.25,25,.25,'Soil'],['g','Saturated unit weight (kN/m³)',15,24,.1,'Soil'],
+['T','Impervious layer depth below level 0 (m)',3,40,.5,'Soil'],['k','Vertical permeability kv (m/s)',1e-10,1,'any','Soil'],['r','Ratio kh / kv',.25,25,.25,'Soil'],['g','Saturated unit weight (kN/m³)',15,24,.1,'Soil'],
 ['Nd','Equipotential drops',4,40,1,'Drawing']];
-const DEF={hw:12,lw:2,crest:15,B:24,D:2,s1:6,x1:0,s2:0,x2:24,T:18,k:1e-5,r:1,g:20,Nd:14};
-const PRE=[{s1:0,s2:0},{s1:7,x1:0,s2:0},{s1:0,s2:7,x2:24},{s1:7,x1:0,s2:5,x2:24},{B:45,T:10,D:1,s1:4,x1:0,s2:3,x2:45},{r:9,s1:6},{hw:16,lw:1.5,crest:17,D:.5,s1:0,s2:0}];
+const DEF={hw:12,lw:2,zu:0,zd:0,crest:15,B:24,D:2,s1:6,x1:0,s2:0,x2:24,T:18,k:1e-5,r:1,g:20,Nd:14};
+const PRE=[{s1:0,s2:0},{s1:7,x1:0,s2:0},{s1:0,s2:7,x2:24},{s1:7,x1:0,s2:5,x2:24},{B:45,T:10,D:1,s1:4,x1:0,s2:3,x2:45},{r:9,s1:6},{hw:16,lw:1.5,crest:17,D:.5,s1:0,s2:0},{zd:-4,lw:-2,D:5.5,s1:5,s2:3},{zu:5,s1:5}];
 const VIEW={shade:'head',fl:true,eq:true,lab:true,anim:false,trans:false,ts:259200,mesh:false,mf:1,boil:true};
 let P={...DEF},V={...VIEW},piez=[[-2,7]];
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
 function tidy(){
  for(const [k,,a,b,st] of F){let v=+P[k];if(!isFinite(v))v=DEF[k];v=cl(v,a,b);if(st!=='any')v=+(Math.round(v/st)*st).toFixed(4);P[k]=v}
- P.D=Math.min(P.D,P.T-1.5);P.hw=Math.min(P.hw,P.crest);P.lw=Math.min(P.lw,P.hw);
+ const f5=v=>Math.floor(v*2)/2;P.zu=cl(P.zu,-(P.T-1.5),f5(P.crest-1));P.zd=cl(P.zd,-(P.T-1.5),f5(P.crest*.6));
+ P.D=Math.max(Math.min(P.D,P.T-1.5),-P.zu,-P.zd); // the base never sits above either bed
+ P.hw=cl(P.hw,Math.max(P.zu,P.zd),P.crest);P.lw=cl(P.lw,P.zd,P.hw);
  for(const i of[1,2]){P['s'+i]=Math.min(P['s'+i],P.T-P.D-.5);P['x'+i]=Math.min(P['x'+i],P.B)}
 }
 /* ---------- solver: cell heads (phi 1 to 0), stream function at nodes ---------- */
@@ -114,21 +117,21 @@ function seg(a,b,h0,hm,left,right){ // graded cells, fine at the flagged ends
  let w;if(left&&right){const q=grow(L/2);w=[...q,...q.slice().reverse()]}else{w=grow(L);if(right)w.reverse()}
  let x=a;for(const d of w){x+=d;out.push(x)}out[out.length-1]=b;return out}
 function solve(p,f=1,kf){
- const a=Math.sqrt(p.r),b=p.B/2,Lx=b+4*p.T*a,h0=p.T/80/f,uniq=v=>[...new Set(v.map(x=>+x.toFixed(4)))].sort((m,n)=>m-n);
+ const a=Math.sqrt(p.r),b=p.B/2,yu=0-p.zu,yd=0-p.zd,y0=Math.min(yu,yd),Lx=b+4*(p.T-y0)*a,h0=p.T/80/f,uniq=v=>[...new Set(v.map(x=>+x.toFixed(4)))].sort((m,n)=>m-n);
  const c=[1,2].filter(i=>p['s'+i]>0).map(i=>({x:+(p['x'+i]-b).toFixed(4),t:p.D+p['s'+i]}));
- const bx=uniq([-b,b,...c.map(o=>o.x)]),by=uniq([0,p.D,...c.map(o=>o.t),p.T]);
+ const bx=uniq([-b,b,...c.map(o=>o.x)]),by=uniq([y0,yu,yd,p.D,...c.map(o=>o.t),p.T]);
  let X=[-Lx,...seg(-Lx,-b,h0*a,p.T*.1*a/f,0,1)];
  for(let i=1;i<bx.length;i++)X.push(...seg(bx[i-1],bx[i],h0*a,p.T*.1*a/f,1,1));
  X.push(...seg(b,Lx,h0*a,p.T*.1*a/f,1,0));
- let Y=[0];for(let i=1;i<by.length;i++)Y.push(...seg(by[i-1],by[i],h0,p.T*.06/f,1,i<by.length-1));
+ let Y=[by[0]];for(let i=1;i<by.length;i++)Y.push(...seg(by[i-1],by[i],h0,p.T*.06/f,1,i<by.length-1));
  const nx=X.length-1,ny=Y.length-1,n=nx*ny,dx=i=>X[i+1]-X[i],dy=j=>Y[j+1]-Y[j],mx=i=>(X[i]+X[i+1])/2,my=j=>(Y[j]+Y[j+1])/2;
- const under=i=>mx(i)>-b&&mx(i)<b,act=(i,j)=>!(under(i)&&my(j)<p.D);
+ const under=i=>mx(i)>-b&&mx(i)<b,top=i=>under(i)?p.D:mx(i)<0?yu:yd,jt=Array.from({length:nx},(_,i)=>Y.findIndex(y=>y>=top(i)-1e-6)),act=(i,j)=>j>=jt[i];
  const gx=new Float64Array(n),gz=new Float64Array(n),w=ny+1,km=new Float64Array(n).fill(1),A=new Float64Array(n*w),R=new Float64Array(n);
  if(kf)for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)km[i*ny+j]=kf(mx(i),my(j));
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const q=i*ny+j;if(!act(i,j)){A[q*w]=1;continue}
   if(i<nx-1&&act(i+1,j)&&!c.some(o=>Math.abs(o.x-X[i+1])<1e-6&&my(j)>p.D&&my(j)<o.t)){const g=gx[q]=a*dy(j)*2/(dx(i)/km[q]+dx(i+1)/km[q+ny]);A[q*w]+=g;A[(q+ny)*w]+=g;A[(q+ny)*w+ny]=-g}
   if(j<ny-1){const g=gz[q]=dx(i)/a*2/(dy(j)/km[q]+dy(j+1)/km[q+1]);A[q*w]+=g;A[(q+1)*w]+=g;A[(q+1)*w+1]=-g}
-  if(j===0&&!under(i)){const g=2*km[q]*dx(i)/a/dy(0);A[q*w]+=g;if(X[i]<0)R[q]+=g}}
+  if(j===jt[i]&&!under(i)){const g=2*km[q]*dx(i)/a/dy(j);A[q*w]+=g;if(X[i]<0)R[q]+=g}}
  // banded Cholesky
  for(let i=0;i<n;i++){const lo=Math.max(0,i-ny),ri=i*w+i;for(let j=lo;j<=i;j++){const rj=j*w+j;let s=A[ri-j];for(let k=lo>j-ny?lo:j-ny;k<j;k++)s-=A[ri-k]*A[rj-k];A[ri-j]=j===i?Math.sqrt(s):s/A[rj-j]}
   let s=R[i];for(let k=lo;k<i;k++)s-=A[ri-k]*R[k];R[i]=s/A[ri-i]}
@@ -137,24 +140,24 @@ function solve(p,f=1,kf){
  const C=new Float64Array(n*4),open=(i,j,I,J)=>I<0||J<0||I>=nx||J>=ny?false:i!==I?gx[Math.min(i,I)*ny+j]>0:gz[i*ny+Math.min(j,J)]>0;
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)if(act(i,j))for(let e=0;e<4;e++){
   const I=i+(e&1?1:-1),J=j+(e&2?1:-1);let v;
-  if(j===0&&J<0&&(!under(i)||(I>=0&&I<nx&&!under(I))))v=(under(i)?mx(I):mx(i))<0?1:0;
+  if(j===jt[i]&&J<j&&(!under(i)||(I>=0&&I<nx&&!under(I)&&jt[I]===j)))v=(under(i)?mx(I):mx(i))<0?1:0;
   else{const H=open(i,j,I,j),W=open(i,j,i,J),HD=H||I>=0&&I<nx?open(I,j,I,J):false,WD=J>=0&&J<ny?open(i,J,I,J):false;
    const rh=H||(W&&WD&&HD),rv=W||(H&&HD&&WD),rd=(H&&HD)||(W&&WD);let s=0,t=0;
    const add=(m,o)=>{const u=1/(dx(m)*dy(o));s+=u*R[m*ny+o];t+=u};add(i,j);if(rh)add(I,j);if(rv)add(i,J);if(rd)add(I,J);v=s/t}
   C[(i*ny+j)*4+e]=v}
  // stream function: integrate the face flows up from the impervious layer
  const S=new Float64Array((nx+1)*(ny+1));let Q=0;
- const ib=X.findIndex(x=>x>=-b-1e-6);for(let j=0;j<ny;j++){for(let i=0;i<ib;i++)if(j===0)Q+=2*km[i*ny]*dx(i)/a/dy(0)*(1-R[i*ny])}
+ const ib=X.findIndex(x=>x>=-b-1e-6);for(let i=0;i<ib;i++){const q=i*ny+jt[i];Q+=2*km[q]*dx(i)/a/dy(jt[i])*(1-R[q])}
  for(let i=0;i<=nx;i++){let s=Q;S[i*(ny+1)+ny]=s;for(let j=ny-1;j>=0;j--){if(i>0&&i<nx)s-=gx[(i-1)*ny+j]*(R[(i-1)*ny+j]-R[i*ny+j]);S[i*(ny+1)+j]=s}}
  // uplift along base
  const jb=Y.findIndex(y=>y>=p.D-1e-6),base=[];for(let i=0;i<nx;i++)if(under(i)){const q=(i*ny+jb)*4;base.push([X[i],C[q]],[X[i+1],C[q+1]])}
- const it=X.findIndex(x=>x>=b-1e-6),exit=R[it*ny]*2/dy(0);
- const finite=p.D>0||c.some(o=>Math.abs(o.x-b)<1e-6);
+ const it=X.findIndex(x=>x>=b-1e-6),jd=jt[it],exit=R[it*ny+jd]*2/dy(jd);
+ const finite=p.D>yd+1e-6||c.some(o=>Math.abs(o.x-b)<1e-6);
  let cells=0;for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)if(act(i,j))cells++;
- return{cells,X,Y,nx,ny,R,C,S,Q,a,b,c,act,base,exit,finite,Lx}}
+ return{cells,jd,X,Y,nx,ny,R,C,S,Q,a,b,c,act,base,exit,finite,Lx}}
 function locate(A,v){let l=0,h=A.length-2;while(l<h){const m=(l+h+1)>>1;A[m]<=v?l=m:h=m-1}return l}
 function sample(s,x,y,i=locate(s.X,x),j=locate(s.Y,y)){
- if(x<=s.X[0]||x>=s.X[s.nx]||y<0||y>s.Y[s.ny]||!s.act(i,j))return null;
+ if(x<=s.X[0]||x>=s.X[s.nx]||y<s.Y[0]||y>s.Y[s.ny]||!s.act(i,j))return null;
  const w=s.X[i+1]-s.X[i],h=s.Y[j+1]-s.Y[j],u=(x-s.X[i])/w,v=(y-s.Y[j])/h,q=(i*s.ny+j)*4,C=s.C,n=i*(s.ny+1)+j,m=n+s.ny+1,S=s.S;
  const A=C[q],B=C[q+1],D=C[q+2],E=C[q+3];
  return{phi:(A*(1-u)+B*u)*(1-v)+(D*(1-u)+E*u)*v,gx:((B-A)*(1-v)+(E-D)*v)/w,gy:((D-A)*(1-u)+(E-B)*u)/h,psi:(S[n]*(1-u)+S[m]*u)*(1-v)+(S[n+1]*(1-u)+S[m+1]*u)*v}}
@@ -186,20 +189,20 @@ let boil=null;const rnd=i=>{const v=Math.sin(i*127.1+11.7)*43758.5453;return v-M
 // grade by exit speed / critical speed. Both are k·i/n, so the ratio is also i / i critical
 const GR=[[0,'Calm'],[.25,'Gentle seepage'],[.5,'Grains stirring'],[1,'Sand boil'],[1.5,'Strong boil'],[2.5,'Violent boil']],grade=q=>GR.reduce((a,g)=>q>=g[0]?g:a)[1];
 function findBoil(){boil=null;const h=H(),ic=(P.g-GW)/GW,{X,Y,R,nx,ny,b}=sol;if(h<=0||ic<=0)return;
- const i0=locate(X,b+1e-6),at=i=>R[i*ny]*2/(Y[1]-Y[0])*h/ic;let q=sol.exit*h/ic;
+ const i0=locate(X,b+1e-6),at=i=>R[i*ny+sol.jd]*2/(Y[sol.jd+1]-Y[sol.jd])*h/ic;let q=sol.exit*h/ic;
  if(!sol.finite){q=0;for(let i=i0;i<nx&&X[i]<b+.5;i++)q+=at(i)*(Math.min(X[i+1],b+.5)-X[i])/.5} // singular toe: mean over 0.5 m
  const over=at(i0)>=1;if(over)q=Math.max(q,1);const thr=over?1:at(i0)*.6;let end=b,prof=[];for(let i=i0;i<nx;i++){const g=at(i);if(g<thr)break;prof.push([(X[i]+X[i+1])/2,g]);end=X[i+1]}
- const w=Math.max(end-b,.01),dp=Math.max(w,P.D+(P.x2===P.B?P.s2:0)),loose=[];
- for(let k=0;k<400&&loose.length<90;k++){const x=b+rnd(k)*w*1.6,y=rnd(k+500)*dp*1.2,g=sample(sol,x,y);if(g&&g.gy*h/ic>=Math.max(.5,over?1:.8*q))loose.push([x,y])}
+ const w=Math.max(end-b,.01),dp=Math.max(w,P.D+P.zd+(P.x2===P.B?P.s2:0)),loose=[];
+ for(let k=0;k<400&&loose.length<90;k++){const x=b+rnd(k)*w*1.6,y=rnd(k+500)*dp*1.2-P.zd,g=sample(sol,x,y);if(g&&g.gy*h/ic>=Math.max(.5,over?1:.8*q))loose.push([x,y])}
  const local=z=>{const x=b+z*w;let g=prof[0][1];for(const p of prof)if(p[0]<=x)g=p[1];return Math.min(g,q)};
  boil={w,q,over,loose,local,v:P.k*q*ic/poro()}}
 const showBoil=()=>V.boil&&boil&&boil.q>=.25&&!hideNet()&&(!les()||boil.over||les().boil||V.shade==='grad');
 let bq=0,lastB=0;
-function drawBoil(t){const {q:G,v}=boil,wet=P.lw>.05,g0=SY(0),x0=SX(P.B/2)+3,sand=K===LT?'#c99a4e':'#b98f52',dark=K===LT?'#8a6428':'#e2bd80',foam=wet?'#e8f6fd':K.water;
+function drawBoil(t){const {q:G,v}=boil,wet=P.lw-P.zd>.05,g0=SY(P.zd),x0=SX(P.B/2)+3,sand=K===LT?'#c99a4e':'#b98f52',dark=K===LT?'#8a6428':'#e2bd80',foam=wet?'#e8f6fd':K.water;
  // real exit speed (m/s, log scale) sets the tempo and part of the height; the ratio to critical sets everything else
  const lg=Math.log10(v/3e-5),tempo=cl(1+.35*lg,.12,2.4)*(.55+.45*Math.min(G,3)),lift=cl(1+.22*lg,.35,1.6);
  if(!still.matches){bq+=lastB?Math.min(.1,(t-lastB)/1000)*tempo:0;lastB=t}const q=bq+1.3;
- const w=Math.max(boil.w*s*xf(),46+cl(G,.25,4)*34),u=Math.max(s,30),top=P.lw*s,amp=g=>(g<.5?0:g<1?.1+.3*(g-.5):.55+.85*(g-1))*u*lift,cap=y=>wet&&G<1.5?Math.min(y,top*.92):Math.min(y,Math.max(top*2,u*4.5));
+ const w=Math.max(boil.w*s*xf(),46+cl(G,.25,4)*34),u=Math.max(s,30),top=(P.lw-P.zd)*s,amp=g=>(g<.5?0:g<1?.1+.3*(g-.5):.55+.85*(g-1))*u*lift,cap=y=>wet&&G<1.5?Math.min(y,top*.92):Math.min(y,Math.max(top*2,u*4.5));
  if(G>=.5){c.fillStyle=dark;const sh=cl(G*1.5,.6,4)*Math.min(1,tempo+.3);boil.loose.forEach((p,i)=>{const a=q*(8+5*rnd(i))+i;c.beginPath();c.arc(SX(p[0])+Math.sin(a)*sh,SY(-p[1])+Math.cos(a*1.3)*sh,1.6,0,7);c.fill()})}
  const n=Math.max(1,Math.min(6,Math.round(w/42))),cw=w/n,loc=i=>boil.over?Math.max(1,boil.local(i/n)):boil.local(i/n);
  // muddy plume, only once soil is carried
@@ -217,7 +220,7 @@ const spd=v=>{const d=v*86400;return d>=1440?fmt(d/1440)+' m/min':d>=.01?fmt(d)+
 /* ---------- state ---------- */
 let sol,net,geo='',hist=[],hi=-1;
 const H=()=>P.hw-P.lw;
-function update(){tidy();const g=[P.B,P.D,P.s1,P.x1,P.s2,P.x2,P.T,P.r,V.mf].join();let ch=false;
+function update(){tidy();const g=[P.B,P.D,P.s1,P.x1,P.s2,P.x2,P.T,P.r,V.mf,P.zu,P.zd].join();let ch=false;
  if(g!==geo){sol=solve(P,V.mf);geo=g;ch=true}
  if(ch||net.n!==P.Nd){net={n:P.Nd,eq:[],fl:[]};for(let i=1;i<P.Nd;i++)net.eq.push({v:1-i/P.Nd,l:contour(sol,'phi',1-i/P.Nd)});for(let i=1;i/P.Nd<sol.Q*.995;i++)net.fl.push(contour(sol,'psi',i/P.Nd));net.dots=net.fl.flat().map(timed)}
  if(ch)mid=timed(contour(sol,'psi',sol.Q/2).reduce((a,b)=>b.length>a.length?b:a))
@@ -272,7 +275,8 @@ addEventListener('keydown',e=>{if(L.mode==='work'&&(e.ctrlKey||e.metaKey)&&!/^(n
 function handles(all){const b=P.B/2,wx=(IX(0)+-b)/2,dx=(IX(W)+b)/2,vis=SX(-b)>90,vd=SX(b)<W-130;
  return[{k:'hw',x:vis?cl(SX(-b)-70,30,W-30):SX(-b)-34,y:SY(P.hw),c:'ns-resize'},{k:'lw',x:vd?SX(b)+108:SX(b)+34,y:SY(P.lw),c:'ns-resize'},
  {k:'s1',x:SX(P.x1-b),y:SY(-P.D-P.s1),c:'ns-resize'},{k:'s2',x:SX(P.x2-b),y:SY(-P.D-P.s2),c:'ns-resize'},
- {k:'B',x:SX(b)-24,y:SY(-P.D/2),c:'ew-resize'},{k:'T',x:cl(SX(0),30,W-30),y:SY(-P.T),c:'ns-resize'}].map((h,i,a)=>{if(h.k==='s2'&&P.x1===P.x2&&P.s1===P.s2)h.x+=14;return h}).filter(h=>all||!les()||les().ctl.includes(h.k))}
+ {k:'zu',x:Math.max(24,SX(-b)-120),y:SY(P.zu),c:'ns-resize'},{k:'zd',x:Math.min(W-24,SX(b)+165),y:SY(P.zd),c:'ns-resize'},
+ {k:'B',x:SX(b)-24,y:SY((P.zd-P.D)/2),c:'ew-resize'},{k:'T',x:cl(SX(0),30,W-30),y:SY(-P.T),c:'ns-resize'}].map((h,i,a)=>{if(h.k==='s2'&&P.x1===P.x2&&P.s1===P.s2)h.x+=14;return h}).filter(h=>all||!les()||les().ctl.includes(h.k))}
 const pts=new Map();let act=null,moved=0,last=null,pinch=0;
 const pos=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
 const hit=([x,y],r)=>handles().map(h=>({...h,d:Math.hypot(h.x-x,h.y-y)})).filter(h=>h.d<r).sort((a,b)=>a.d-b.d)[0];
@@ -285,7 +289,7 @@ cv.onpointermove=e=>{const p=pos(e);
  if(act.k==='draw'){skt.cur.push([IX(p[0]),-IZ(p[1])]);last=p;ask();return}
  moved+=Math.hypot(p[0]-last[0],p[1]-last[1]);
  if(act.k==='pan'){if(moved>4){ox+=p[0]-last[0];oy+=p[1]-last[1];userView=true;shadeKey='';hover=null;ask()}}
- else if(moved>2){const z=IZ(p[1]),k=act.k;hover=null;setP(k,k==='hw'?cl(z,P.lw,P.crest):k==='lw'?cl(z,0,P.hw):k==='T'?-z:k==='B'?Math.abs(IX(p[0]))*2:-z-P.D)}
+ else if(moved>2){const z=IZ(p[1]),k=act.k;hover=null;setP(k,k==='hw'?cl(z,P.lw,P.crest):k==='lw'?cl(z,P.zd,P.hw):k==='zu'||k==='zd'?z:k==='T'?-z:k==='B'?Math.abs(IX(p[0]))*2:-z-P.D)}
  last=p};
 cv.onpointerup=cv.onpointercancel=e=>{if(!pts.delete(e.pointerId))return;if(act.k==='draw'){endStroke();act=null;ask();return}
  if(pts.size){act={k:'pan'};last=[...pts.values()][0];moved=99;return}
@@ -303,21 +307,22 @@ const path=(l,z)=>{c.beginPath();l.forEach((p,i)=>i?c.lineTo(SX(p[0]),SY(-p[1]))
 function text(t,x,y,al='left',col=K.ink,halo=K.sky,size=14){c.font=`500 ${size}px Barlow,"Segoe UI",sans-serif`;c.textAlign=al;c.textBaseline='middle';c.lineWidth=4;c.lineJoin='round';c.strokeStyle=halo;c.strokeText(t,x,y);c.fillStyle=col;c.fillText(t,x,y)}
 function shade(){const q=3,w=Math.ceil(W/q),h=Math.ceil(Hh/q);if(shadeKey!=='ok'){shadeKey='ok';off.width=w;off.height=h;const g=off.getContext('2d'),im=g.createImageData(w,h),D=im.data,ic=(P.g-GW)/GW,pm=P.hw+P.T,co=V.shade==='grad'?K.gr:K.sh,cols=[];
  for(let a=0;a<w;a++){const x=IX((a+.5)*q);cols.push([x,locate(sol.X,x)])}
- for(let b=0;b<h;b++){const y=-IZ((b+.5)*q);if(y<0||y>P.T)continue;const j=locate(sol.Y,y);for(let a=0;a<w;a++){const[x,i]=cols[a];let r=sample(sol,x,y,i,j),v;
-  if(!r){if(Math.abs(x)<sol.Lx)continue;r={phi:x<0?1:0,gx:0,gy:0}}
+ for(let b=0;b<h;b++){const y=-IZ((b+.5)*q);if(y<sol.Y[0]||y>P.T)continue;const j=locate(sol.Y,y);for(let a=0;a<w;a++){const[x,i]=cols[a];let r=sample(sol,x,y,i,j),v;
+  if(!r){if(Math.abs(x)<sol.Lx||y<(x<0?-P.zu:-P.zd))continue;r={phi:x<0?1:0,gx:0,gy:0}}
   v=V.shade==='head'?r.phi*(H()?1:0):V.shade==='pp'?(P.lw+r.phi*H()+y)/pm:Math.min(1,Math.hypot(r.gx,r.gy)*H()/ic);
   const o=(b*w+a)*4;D[o]=co[0];D[o+1]=co[1];D[o+2]=co[2];D[o+3]=v*170}}g.putImageData(im,0,0)}
  c.imageSmoothingEnabled=true;c.drawImage(off,0,0,w*q,h*q)}
 let fast=false;
-function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0=SY(0),gt=SY(-P.T),h=H();c.setTransform(d,0,0,d,0,0);
+function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,gu=SY(P.zu),gd=SY(P.zd),bed=x=>x<SX(-b)?gu:gd,gt=SY(-P.T),h=H();c.setTransform(d,0,0,d,0,0);
  c.fillStyle=K.sky;c.fillRect(0,0,W,Hh);
  // water
- c.fillStyle=K.water;c.fillRect(0,SY(P.hw),Math.max(0,SX(-b)),g0-SY(P.hw));const xr=SX(-b);c.fillRect(xr,SY(P.lw),Math.max(0,W-xr),g0-SY(P.lw));
+ c.fillStyle=K.water;c.fillRect(0,SY(P.hw),Math.max(0,SX(-b)),gu-SY(P.hw));const xr=SX(-b);c.fillRect(xr,SY(P.lw),Math.max(0,W-xr),gd-SY(P.lw));
  // soil
- c.fillStyle=K.soil;c.fillRect(0,g0,W,gt-g0);c.save();c.beginPath();c.rect(0,g0,W,gt-g0);c.clip();
+ const ground=()=>{const m=SX(-b),l=Math.min(0,m)-1,e=Math.max(W,m)+1;c.beginPath();c.moveTo(l,gu);c.lineTo(m,gu);c.lineTo(m,gd);c.lineTo(e,gd);c.lineTo(e,gt);c.lineTo(l,gt);c.closePath()};
+ c.fillStyle=K.soil;ground();c.fill();c.save();c.clip();
  if(V.shade!=='none')shade();
  if(V.mesh){const{X,Y,nx,ny,b:hb}=sol,x0=SX(X[0]),x1=SX(X[nx]);c.strokeStyle=K.ink;c.globalAlpha=.34;c.lineWidth=.8;c.beginPath();
-  for(const x of X){const p=SX(x);if(p<-1||p>W+1)continue;const y=Math.abs(x)<hb-1e-6?P.D:0;c.moveTo(p,SY(-y));c.lineTo(p,gt)}
+  for(const x of X){const p=SX(x);if(p<-1||p>W+1)continue;const y=Math.abs(x)<hb-1e-6?P.D:x<0?-P.zu:-P.zd;c.moveTo(p,SY(-y));c.lineTo(p,gt)}
   for(const y of Y){const p=SY(-y);if(p<-1||p>Hh+1)continue;c.moveTo(Math.max(0,x0),p);c.lineTo(Math.min(W,x1),p)}c.stroke();c.globalAlpha=1;
   const m=hover&&!act&&!hideNet()&&sample(sol,IX(hover[0]),-IZ(hover[1]));if(m){const i=locate(X,IX(hover[0])),j=locate(Y,-IZ(hover[1]));c.fillStyle=K.hd;c.globalAlpha=.6;c.fillRect(SX(X[i]),SY(-Y[j]),SX(X[i+1])-SX(X[i]),SY(-Y[j+1])-SY(-Y[j]));c.globalAlpha=1}}
  c.lineJoin='round';
@@ -330,24 +335,25 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
  c.restore();
  // impervious layer
  c.fillStyle=K.rock;c.fillRect(0,gt,W,Math.max(0,Hh-gt));c.strokeStyle=K.hat;c.lineWidth=1.5;c.beginPath();for(let x=((ox%18)+18)%18-18;x<W+18;x+=18){c.moveTo(x+12,gt+2);c.lineTo(x,gt+14)}c.stroke();
- c.strokeStyle=K.edge;c.lineWidth=1.5;c.beginPath();c.moveTo(0,g0);c.lineTo(W,g0);c.stroke();
+ c.strokeStyle=K.edge;c.lineWidth=1.5;c.beginPath();c.moveTo(0,gu);c.lineTo(SX(-b),gu);c.moveTo(SX(b),gd);c.lineTo(Math.max(W,SX(b)),gd);c.stroke();
  // cutoffs, then dam
  c.strokeStyle=K.pile;c.lineWidth=Math.max(5,s*.35);for(const o of sol.c){c.beginPath();c.moveTo(SX(o.x),SY(-P.D)-1);c.lineTo(SX(o.x),SY(-o.t));c.stroke()}
- const{st,cw,ap,poly}=dam();
+ const{st,cw,ap,at,poly}=dam();
  path(poly,1);const gr=c.createLinearGradient(SX(-b),0,SX(b),0);gr.addColorStop(0,K.con);gr.addColorStop(1,K===LT?'#dfe2e2':'#5a6265');c.fillStyle=gr;c.fill();c.strokeStyle=K.edge;c.lineWidth=2;c.stroke();
  // water surfaces
  const lev=(x0,x1,z)=>{c.strokeStyle=K.wl;c.lineWidth=2.5;c.beginPath();c.moveTo(x0,SY(z));c.lineTo(x1,SY(z));c.stroke()};
- lev(0,Math.max(0,SX(-b)),P.hw);let lx=b;if(P.lw>ap){const top=P.crest*.85,f=(P.lw-ap)/(top-ap);lx=f<=1?-b+st-f*(st-cw):-b+cw}else if(ap)lx=b;if(P.lw>0)lev(SX(lx),Math.max(W,SX(lx)),P.lw);
+ lev(0,Math.max(0,SX(-b)),P.hw);let lx=b;if(P.lw>at){const top=P.crest*.85,f=(P.lw-at)/(top-at);lx=f<=1?-b+st-f*(st-cw):-b+cw}else if(ap)lx=b;if(P.lw>P.zd)lev(SX(lx),Math.max(W,SX(lx)),P.lw);
  // water on the slope was painted under the dam, so only labels remain
  const hs=handles(1);
  {const y=SY(P.hw);text(`High water ${P.hw.toFixed(1)} m`,SX(-b)>138?SX(-b)-10:10,y-18,SX(-b)>138?'right':'left',K.wl)}
  text(`Low water ${P.lw.toFixed(1)} m`,hs[1].x+16>W-130?W-8:hs[1].x+16,SY(P.lw)-18,hs[1].x+16>W-130?'right':'left',K.wl);
+ if(P.zu||P.zd){text(`Bed ${P.zu.toFixed(1)} m`,12,gu+16,'left',K.ink,K.soil);text(`Bed ${P.zd.toFixed(1)} m`,W-12,gd+16,'right',K.ink,K.soil)}
  if(P.B*s*xf()>70&&P.crest*s>60)text('Dam',SX(-b+st*.3),SY(P.crest*.35),'center',K.ink,'transparent',16);
  text('Impervious layer',W-12,gt+28,'right','#fff',K.rock);
  // head labels
- if(V.lab&&V.eq&&h>0&&!hideNet()){let lastx=-99;for(const e of net.eq){const l=e.l.reduce((a,z)=>z.length>a.length?z:a,[]);if(!l.length)continue;const p=l.reduce((a,z)=>z[1]>a[1]?z:a),x=SX(p[0]),y=Math.min(SY(-p[1]),gt)-12;if(x-lastx<40||x<20||x>W-20||y<g0+12)continue;lastx=x;text((P.lw+e.v*h).toFixed(1),x,y,'center',K.eq,K.soil,13)}}
+ if(V.lab&&V.eq&&h>0&&!hideNet()){let lastx=-99;for(const e of net.eq){const l=e.l.reduce((a,z)=>z.length>a.length?z:a,[]);if(!l.length)continue;const p=l.reduce((a,z)=>z[1]>a[1]?z:a),x=SX(p[0]),y=Math.min(SY(-p[1]),gt)-12;if(x-lastx<40||x<20||x>W-20||y<bed(x)+12)continue;lastx=x;text((P.lw+e.v*h).toFixed(1),x,y,'center',K.eq,K.soil,13)}}
  // piezometers
- piez=piez.filter(q=>q[1]<=P.T);for(const q of piez){const r=sample(sol,...q);if(!r)continue;const z=P.lw+r.phi*h,x=SX(q[0]),y=SY(-q[1]),y1=SY(z),top=Math.min(y1,g0)-22;c.lineWidth=9;c.strokeStyle=K.edge;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.lineWidth=6;c.strokeStyle=K.sky;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.strokeStyle=K.water;c.beginPath();c.moveTo(x,y);c.lineTo(x,y1);c.stroke();c.fillStyle=K.edge;c.beginPath();c.arc(x,y,6,0,7);c.fill();text(`${z.toFixed(1)} m`,x+10,y1,'left',K.ink,K.sky)}
+ piez=piez.filter(q=>q[1]<=P.T);for(const q of piez){const r=sample(sol,...q);if(!r)continue;const z=P.lw+r.phi*h,x=SX(q[0]),y=SY(-q[1]),y1=SY(z),top=Math.min(y1,bed(x))-22;c.lineWidth=9;c.strokeStyle=K.edge;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.lineWidth=6;c.strokeStyle=K.sky;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.strokeStyle=K.water;c.beginPath();c.moveTo(x,y);c.lineTo(x,y1);c.stroke();c.fillStyle=K.edge;c.beginPath();c.arc(x,y,6,0,7);c.fill();text(`${z.toFixed(1)} m`,x+10,y1,'left',K.ink,K.sky)}
  if(showBoil())drawBoil(t);else lastB=0;
  // handles
  for(const o of handles()){c.beginPath();c.arc(o.x,o.y,8,0,7);c.fillStyle=K.hd;c.fill();c.strokeStyle='#14212b';c.lineWidth=2;c.stroke();c.beginPath();if(o.c[0]==='n'){c.moveTo(o.x-3,o.y-1.5);c.lineTo(o.x,o.y-5);c.lineTo(o.x+3,o.y-1.5);c.moveTo(o.x-3,o.y+1.5);c.lineTo(o.x,o.y+5);c.lineTo(o.x+3,o.y+1.5)}else{c.moveTo(o.x-1.5,o.y-3);c.lineTo(o.x-5,o.y);c.lineTo(o.x-1.5,o.y+3);c.moveTo(o.x+1.5,o.y-3);c.lineTo(o.x+5,o.y);c.lineTo(o.x+1.5,o.y+3)}c.lineWidth=1.5;c.stroke()}
@@ -358,9 +364,9 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
  {let m=100/s,e=10**Math.floor(Math.log10(m));m=(m/e>=5?5:m/e>=2?2:1)*e;c.fillStyle=K.sky;c.fillRect(12,Hh-42,m*s+20,32);c.strokeStyle=K.ink;c.lineWidth=2;c.beginPath();c.moveTo(22,Hh-22);c.lineTo(22,Hh-16);c.lineTo(22+m*s,Hh-16);c.lineTo(22+m*s,Hh-22);c.stroke();text(+m.toPrecision(2)+' m'+(xf()!==1?' (vertical)':''),22+m*s/2,Hh-30,'center',K.ink,K.sky,13)}
  // probe
  const tip=$('tip'),r=hover&&!act&&!hideNet()&&sample(sol,IX(hover[0]),-IZ(hover[1]));
- if(r){const y=-IZ(hover[1]),hd=P.lw+r.phi*h;c.save();c.beginPath();c.rect(0,g0,W,gt-g0);c.clip();if(h>0){c.lineWidth=3.5;c.strokeStyle=K.flow;for(const l of contour(sol,'psi',r.psi)){path(l);c.stroke()}c.strokeStyle=K.eq;for(const l of contour(sol,'phi',r.phi)){path(l);c.stroke()}}c.restore();
+ if(r){const y=-IZ(hover[1]),hd=P.lw+r.phi*h;c.save();ground();c.clip();if(h>0){c.lineWidth=3.5;c.strokeStyle=K.flow;for(const l of contour(sol,'psi',r.psi)){path(l);c.stroke()}c.strokeStyle=K.eq;for(const l of contour(sol,'phi',r.phi)){path(l);c.stroke()}}c.restore();
   const i=Math.hypot(r.gx,r.gy)*h,v=Math.hypot(r.gx*P.r,r.gy)*h*P.k;
-  tip.textContent=les()&&L.lv===0?`${y.toFixed(1)} m underground\nWater here pushes as hard\nas in a lake ${(hd+y).toFixed(1)} m deep`:les()&&(les().n&&L.lv<4)?`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(1)} m`:`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(2)} m\nPore pressure ${(GW*(hd+y)).toFixed(0)} kPa\nGradient ${i.toFixed(3)}\nDarcy velocity ${v?v.toExponential(1):0} m/s\nWater speed ${fmt(v/poro()*86400)} m/day`;if(V.mesh){const X=sol.X,Y=sol.Y,a=locate(X,IX(hover[0])),b=locate(Y,y);tip.textContent+=`\nCell ${fmt(X[a+1]-X[a])} × ${fmt(Y[b+1]-Y[b])} m`}tip.style.display='block';
+  tip.textContent=les()&&L.lv===0?`${y.toFixed(1)} m underground\nWater here pushes as hard\nas in a lake ${(hd+y).toFixed(1)} m deep`:les()&&(les().n&&L.lv<4)?`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(1)} m`:`${P.zu||P.zd?`Level ${(-y).toFixed(1)}`:`Depth ${y.toFixed(1)}`} m\nTotal head ${hd.toFixed(2)} m\nPore pressure ${(GW*(hd+y)).toFixed(0)} kPa\nGradient ${i.toFixed(3)}\nDarcy velocity ${v?v.toExponential(1):0} m/s\nWater speed ${fmt(v/poro()*86400)} m/day`;if(V.mesh){const X=sol.X,Y=sol.Y,a=locate(X,IX(hover[0])),b=locate(Y,y);tip.textContent+=`\nCell ${fmt(X[a+1]-X[a])} × ${fmt(Y[b+1]-Y[b])} m`}tip.style.display='block';
   tip.style.left=(hover[0]+18+tip.offsetWidth>W?hover[0]-18-tip.offsetWidth:hover[0]+18)+'px';tip.style.top=cl(hover[1]+14,4,Hh-tip.offsetHeight-4)+'px'}else tip.style.display='none';
  if(((V.anim&&V.fl)||showBoil())&&h>0&&!still.matches)ask()}
 const ro=new ResizeObserver(()=>{const b=$('stage').getBoundingClientRect(),d=devicePixelRatio||1,ow=W,oh=Hh;W=b.width;Hh=b.height;cv.width=W*d;cv.height=Hh*d;if(!userView)fit();else{ox+=(W-ow)/2;oy+=(Hh-oh)/2;shadeKey='';ask()}if(sol)readout()});
@@ -464,9 +470,9 @@ const LEVELS=[
 /* ---------- lesson engine ---------- */
 let L={mode:'learn',lv:0,st:0,done:{},work:null},base0={q:1},skt={l:[],cur:null,show:false},meshRan={},mcRan=0,job=0,loaded=false;
 const les=()=>L.mode==='learn'?LEVELS[L.lv].s[L.st]:null,key=()=>L.lv+'-'+L.st,hideNet=()=>les()?.tool==='sketch'&&!skt.show;
-function dam(){const b=P.B/2,st=Math.min(P.B,.8*P.crest),cw=Math.min(st,Math.max(1.2,.16*P.crest)),ap=st<P.B-1e-6?Math.min(1.2,P.crest*.1):0;return{st,cw,ap,poly:[[-b,P.D],[-b,-P.crest],[-b+cw,-P.crest],[-b+cw,-P.crest*.85],[-b+st,-ap],...(ap?[[b,-ap]]:[]),[b,P.D]]}}
-function stab(){const p=dam().poly;let A=0;p.forEach((a,i)=>{const n=p[(i+1)%p.length];A+=a[0]*n[1]-n[0]*a[1]});const W=Math.abs(A)/2*24,T=GW/2*(P.hw**2-P.lw**2);return{W,fs:T>0?.55*Math.max(0,W-results().U)/T:99}}
-const lane=()=>H()?(2*P.D+2*P.s1+2*P.s2+P.B/3)/H():0;
+function dam(){const b=P.B/2,st=Math.min(P.B,.8*P.crest),cw=Math.min(st,Math.max(1.2,.16*P.crest)),ap=st<P.B-1e-6?Math.min(1.2,P.crest*.1):0;const at=P.zd+ap;return{st,cw,ap,at,poly:[[-b,P.D],[-b,-P.crest],[-b+cw,-P.crest],[-b+cw,-P.crest*.85],[-b+st,-at],...(ap?[[b,-at]]:[]),[b,P.D]]}}
+function stab(){const p=dam().poly;let A=0;p.forEach((a,i)=>{const n=p[(i+1)%p.length];A+=a[0]*n[1]-n[0]*a[1]});const W=Math.abs(A)/2*24,T=GW/2*((P.hw-P.zu)**2-(P.lw-P.zd)**2);return{W,fs:T>0?.55*Math.max(0,W-results().U)/T:99}}
+const lane=()=>H()?(2*P.D+P.zu+P.zd+2*P.s1+2*P.s2+P.B/3)/H():0;
 const agm=(a,b)=>{for(let i=0;i<40&&Math.abs(a-b)>1e-15*a;i++)[a,b]=[(a+b)/2,Math.sqrt(a*b)];return a};
 function saveL(){try{localStorage.setItem('flownet-learn',JSON.stringify(L))}catch{}}
 function openStep(lv,st,keep){if(L.mode==='work'){L.work=JSON.stringify({P,V,piez})}L.mode='learn';L.lv=lv;L.st=st;job++;loaded=false;const s=les();skt={l:[],cur:null,show:false};meshRan={};mcRan=0;

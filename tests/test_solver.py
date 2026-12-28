@@ -18,7 +18,7 @@ def shape(m):
 
 def check(name, got, exact, tol):
     err = got / exact - 1
-    print(f"{name:34s} {got:.4f}  exact {exact:.4f}  {err:+.2%}")
+    print(f"{name:34s} {got:.4f}  ref {exact:.4f}  {err:+.2%}")
     assert abs(err) <= tol, name
 
 
@@ -40,6 +40,16 @@ with sync_playwright() as p:
     q, exit_gradient = solve(B=0.02, T=40, s1=4, x1=0.01)
     check("Sheet pile discharge", q, shape(math.sin(math.pi * 4 / 80)), 0.02)
     check("Sheet pile exit gradient", exit_gradient, 1 / (math.pi * 4), 0.05)
+    # Unequal beds. References: extrapolated uniform-grid finite differences (0.5 m and 0.25 m).
+    sec = dict(B=24, T=18, x1=0, x2=24)
+    for o, ref in [
+        (dict(zd=-4, D=5.5, s1=5, s2=3), 0.2491),
+        (dict(zu=5, D=2, s1=5), 0.3114),
+        (dict(zu=-3, zd=2, D=4, s1=6), 0.2755),
+        (dict(zu=3, zd=-2, D=2, s1=6, s2=4), 0.2937),
+    ]:
+        check(f"Beds {o.get('zu', 0)} / {o.get('zd', 0)} m", solve(**sec, **o)[0], ref, 0.01)
+
     assert not errors, errors
     browser.close()
 print("All checks passed")
