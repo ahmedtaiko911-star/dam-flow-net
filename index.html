@@ -58,6 +58,7 @@ h3{font-size:16px;font-weight:600;margin:0 0 6px}math{font-size:19px;margin:6px 
 #lctl{margin:14px 0}#lctl .row{margin-top:8px}#kl{margin:10px 0 0;padding-left:22px;font-size:15px}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-variant-numeric:tabular-nums}th{text-align:left;font-weight:500}td,th{padding:5px 4px;border-bottom:1px solid var(--line)}td:last-child,th:last-child:not(:first-child){text-align:right}
 #mh{width:100%;height:146px;display:block;margin-top:12px}#mh text{font-size:13px;fill:var(--ink)}#refs{margin-top:22px}#refs p{margin-bottom:6px}
+#w-ts{margin-top:10px;font-size:15px}#w-ts .bar{margin-top:4px;font-size:16px}
 .pn{display:flex;gap:8px;margin:18px 0 0}#next{flex:1;background:var(--flow);color:var(--bg);border-color:var(--flow);font-weight:600}
 </style>
 <aside id="panel">
@@ -71,6 +72,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-va
 <div><dt>Seepage per metre</dt><dd id="oq"></dd></div>
 <div><dt>Head difference</dt><dd id="oh"></dd></div>
 <div><dt>Flow channels / drops</dt><dd id="on"></dd></div>
+<div><dt>Trip under the dam, middle path</dt><dd id="ot"></dd></div>
 <div><dt>Uplift force on base</dt><dd id="ou"></dd></div>
 <div><dt>Exit gradient at toe</dt><dd id="oi"></dd></div>
 <div><dt>Piping safety factor</dt><dd id="of"></dd></div>
@@ -82,7 +84,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;font-va
 <div id="ctl" class="wk"></div>
 <div class="bar wk"><button id="copy">Copy results</button><button id="clearp">Clear piezometers</button></div>
 <h2 class="wk">Basis</h2>
-<p class="wk">Steady 2D seepage (Laplace) in homogeneous soil, solved by finite volumes. The dam, cutoffs and lower layer are impervious, and ground level is the datum. Flow lines are spaced to form curvilinear squares, so the last channel is usually a fraction. For study and preliminary checks, not final design.</p>
+<p class="wk">Steady 2D seepage (Laplace) in homogeneous soil, solved by finite volumes. The dam, cutoffs and lower layer are impervious, and ground level is the datum. Flow lines are spaced to form curvilinear squares, so the last channel is usually a fraction. The moving dots travel at the pore water speed, <i>v</i> = <i>ki</i>/<i>n</i>, with porosity <i>n</i> taken from the unit weight for grains of specific gravity 2.67. For study and preliminary checks, not final design.</p>
 </aside>
 <script>
 {
@@ -97,7 +99,7 @@ const F=[ // key,label,min,max,step,group
 ['Nd','Equipotential drops',4,40,1,'Drawing']];
 const DEF={hw:12,lw:2,crest:15,B:24,D:2,s1:6,x1:0,s2:0,x2:24,T:18,k:1e-5,r:1,g:20,Nd:14};
 const PRE=[{s1:0,s2:0},{s1:7,x1:0,s2:0},{s1:0,s2:7,x2:24},{s1:7,x1:0,s2:5,x2:24},{B:45,T:10,D:1,s1:4,x1:0,s2:3,x2:45},{r:9,s1:6}];
-const VIEW={shade:'head',fl:true,eq:true,lab:true,anim:false,trans:false};
+const VIEW={shade:'head',fl:true,eq:true,lab:true,anim:false,trans:false,ts:259200};
 let P={...DEF},V={...VIEW},piez=[[-2,7]];
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
 function tidy(){
@@ -167,12 +169,23 @@ function contour(s,kind,L){
  const used=new Uint8Array(segs.length),out=[],walk=(i,e)=>{const l=[segs[i][e]];for(;;){used[i]=1;const z=segs[i][1-e];l.push(z);const k=key(z),n=M.get(k).find(o=>!used[o]);if(n===undefined)return l;i=n;e=key(segs[n][0])===k?0:1}};
  for(let i=0;i<segs.length;i++)if(!used[i]){const f=walk(i,0);let g=[];const o=M.get(key(f[0])).find(z=>!used[z]);if(o!==undefined)g=walk(o,key(segs[o][0])===key(f[0])?0:1);out.push([...g.reverse().slice(0,-1),...f])}
  return out.filter(l=>l.length>2).map(l=>{for(let k=0;k<4;k++)l=l.map((p,i)=>i&&i<l.length-1?[(l[i-1][0]+2*p[0]+l[i+1][0])/4,(l[i-1][1]+2*p[1]+l[i+1][1])/4]:p);return l[0][0]>l[l.length-1][0]?l.reverse():l})}
+/* ---------- water speed: seepage velocity = Darcy velocity / porosity ---------- */
+const GS=2.67,poro=()=>cl((GS-P.g/GW)/(GS-1),.05,.8); // porosity from the saturated unit weight
+const TS=[[60,'1 minute'],[600,'10 minutes'],[3600,'1 hour'],[21600,'6 hours'],[86400,'1 day'],[259200,'3 days'],[604800,'1 week'],[2592000,'1 month'],[31557600,'1 year'],[315576000,'10 years'],[3155760000,'100 years']];
+const rate=()=>P.k*H()/poro(); // m²/s; times the unit-head gradient gives m/s
+function timed(l){ // cumulative travel time along a flow line for rate() = 1
+ const m=[0];let len=0,dr=0;for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),g=sample(sol,(a[0]+b[0])/2,(a[1]+b[1])/2),v=g?Math.max(1e-9,Math.hypot(P.r*g.gx,g.gy)):1e-9;len+=d;if(g)dr-=g.gx*(b[0]-a[0])+g.gy*(b[1]-a[1]);m.push(m[i-1]+d/v)}
+ return{l,m,len,T:m[m.length-1],dr}}
+function dur(s){for(const [u,n] of[[31557600,'years'],[86400,'days'],[3600,'hours'],[60,'minutes']])if(s>=u*1.5||u===60){const v=s/u;return[v>=1e4?v.toExponential(1):v>=100?Math.round(v).toLocaleString('en'):+v.toPrecision(2)+'',n]}}
+const fitTime=()=>{if(!H())return;const w=45*mid.T/(mid.len*s*rate());V.ts=TS.reduce((a,b)=>Math.abs(Math.log(b[0]/w))<Math.abs(Math.log(a[0]/w))?b:a)[0]};
+let mid=null,clock=0,lastT=0;
 /* ---------- state ---------- */
 let sol,net,geo='',hist=[],hi=-1;
 const H=()=>P.hw-P.lw;
 function update(){tidy();const g=[P.B,P.D,P.s1,P.x1,P.s2,P.x2,P.T,P.r].join();let ch=false;
  if(g!==geo){sol=solve(P);geo=g;ch=true}
- if(ch||net.n!==P.Nd){net={n:P.Nd,eq:[],fl:[]};for(let i=1;i<P.Nd;i++)net.eq.push({v:1-i/P.Nd,l:contour(sol,'phi',1-i/P.Nd)});for(let i=1;i/P.Nd<sol.Q*.995;i++)net.fl.push(contour(sol,'psi',i/P.Nd))}
+ if(ch||net.n!==P.Nd){net={n:P.Nd,eq:[],fl:[]};for(let i=1;i<P.Nd;i++)net.eq.push({v:1-i/P.Nd,l:contour(sol,'phi',1-i/P.Nd)});for(let i=1;i/P.Nd<sol.Q*.995;i++)net.fl.push(contour(sol,'psi',i/P.Nd));net.dots=net.fl.flat().map(timed)}
+ if(ch)mid=timed(contour(sol,'psi',sol.Q/2).reduce((a,b)=>b.length>a.length?b:a))
  readout();sync();shadeKey='';check();ask()}
 function results(){const kf=P.k*Math.sqrt(P.r),q=kf*H()*sol.Q*86400,ic=(P.g-GW)/GW,ie=sol.exit*H();let U=0,M=0;
  const pr=sol.base.map(([x,f])=>[x+sol.b,GW*Math.max(0,P.lw+f*H()+P.D)]);
@@ -181,7 +194,7 @@ function results(){const kf=P.k*Math.sqrt(P.r),q=kf*H()*sol.Q*86400,ic=(P.g-GW)/
 const fmt=v=>v===0?'0':v>=1000?Math.round(v).toLocaleString('en'):v>=1e-3?+v.toPrecision(3)+'':v.toExponential(2);
 function readout(){const r=results(),h=H(),sing=!sol.finite&&h>0;
  const set=(i,v,u)=>{$(i).textContent=v+' ';const s=document.createElement('small');s.textContent=u;$(i).append(s)};
- les()&&L.lv===0?set('oq',fmt(r.q*1000),'litres/day'):set('oq',fmt(r.q),'m³/day');set('oh',+h.toFixed(2),'m');set('on',r.Nf.toFixed(1)+' / '+P.Nd,'');set('ou',fmt(r.U),'kN/m');
+ les()&&L.lv===0?set('oq',fmt(r.q*1000),'litres/day'):set('oq',fmt(r.q),'m³/day');set('oh',+h.toFixed(2),'m');set('on',r.Nf.toFixed(1)+' / '+P.Nd,'');set('ou',fmt(r.U),'kN/m');h?set('ot',...dur(mid.T/rate())):set('ot','–','');
  set('oi',sing?'∞':h?r.ie.toFixed(2):'0','');set('of',sing?'0':h?(r.fs>99?'>99':r.fs.toFixed(1)):'–','');
  const v=$('verdict');v.style.color='';
  if(!h)v.textContent='Both levels are equal, so there is no seepage.';
@@ -198,13 +211,14 @@ function go(d){if(!hist[hi+d])return;hi+=d;const o=JSON.parse(hist[hi]);P=o.P;V=
 /* ---------- controls ---------- */
 {let h='',g='';for(const [k,l,a,b,st,gr] of F){if(gr!==g){h+=(g?'</div>':'')+`<div class="grp"><h2>${gr}</h2><div id="g-${gr}"></div>`;g=gr}
  const log=k==='k';h+=`<div class="row" id="w-${k}"><label for="n-${k}">${l}</label><input type="range" id="r-${k}" aria-label="${l}" min="${log?-10:a}" max="${log?0:b}" step="${log?.1:st}"><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}"></div>`}
- $('ctl').innerHTML=h+`<div class="row" style="grid-template-columns:auto 1fr"><label for="shade">Shade soil by</label><select id="shade" style="grid-column:2"><option value="none">Nothing</option><option value="head">Total head</option><option value="pp">Pore pressure</option><option value="grad">Hydraulic gradient</option></select></div>`+[['fl','Flow lines'],['eq','Equipotential lines'],['lab','Head values on lines'],['anim','Animate the flow'],['trans','Transformed section (when kh ≠ kv)']].map(([k,l])=>`<label class="chk"><input type="checkbox" id="c-${k}">${l}</label>`).join('')+'</div>'}
+ $('ctl').innerHTML=h+`<div class="row" style="grid-template-columns:auto 1fr"><label for="shade">Shade soil by</label><select id="shade" style="grid-column:2"><option value="none">Nothing</option><option value="head">Total head</option><option value="pp">Pore pressure</option><option value="grad">Hydraulic gradient</option></select></div>`+[['fl','Flow lines'],['eq','Equipotential lines'],['lab','Head values on lines'],['anim','Animate the flow'],['trans','Transformed section (when kh ≠ kv)']].map(([k,l])=>`<label class="chk"><input type="checkbox" id="c-${k}">${l}</label>`).join('')+`<div id="tsh"><div id="w-ts"><label for="ts">One second on screen shows</label><div class="bar"><select id="ts">${TS.map(o=>`<option value="${o[0]}">${o[1]} in the soil</option>`).join('')}</select><button id="tsf">Fit</button></div></div></div></div>`}
 function sync(){for(const [k] of F){const n=$('n-'+k),r=$('r-'+k);if(document.activeElement!==n)n.value=k==='k'?P.k.toExponential(1):P[k];r.value=k==='k'?Math.log10(P.k):P[k]}
- $('shade').value=V.shade;for(const k of['fl','eq','lab','anim','trans'])$('c-'+k).checked=V[k];$('c-trans').disabled=P.r===1}
+ $('shade').value=V.shade;$('ts').value=V.ts;for(const k of['fl','eq','lab','anim','trans'])$('c-'+k).checked=V[k];$('c-trans').disabled=P.r===1}
 for(const [k] of F){$('r-'+k).oninput=e=>{setP(k,k==='k'?10**+e.target.value:+e.target.value)};$('n-'+k).oninput=e=>{const v=+e.target.value,f=F.find(z=>z[0]===k);if(e.target.value!==''&&v>=f[2]&&v<=f[3])setP(k,v)};$('n-'+k).onblur=sync;for(const i of['r-','n-'])$(i+k).onchange=commit}
 function setP(k,v){const toe=P.x2===P.B;P[k]=v;if(k==='B'&&toe)P.x2=v;if(k==='hw'&&v>P.crest)P.crest=Math.ceil(v*2)/2;if(k==='lw'&&v>P.hw)P.lw=P.hw;update()}
+$('ts').onchange=e=>{V.ts=+e.target.value;ask();commit()};$('tsf').onclick=()=>{fitTime();sync();ask();commit()};
 $('shade').onchange=e=>{V.shade=e.target.value;shadeKey='';ask();commit()};
-for(const k of['fl','eq','lab','anim','trans'])$('c-'+k).onchange=e=>{V[k]=e.target.checked;shadeKey='';if(k==='trans')fit();ask();commit()};
+for(const k of['fl','eq','lab','anim','trans'])$('c-'+k).onchange=e=>{V[k]=e.target.checked;shadeKey='';if(k==='trans')fit();if(k==='anim'&&V.anim){fitTime();sync()}ask();commit()};
 $('preset').onchange=e=>{if(e.target.value==='')return;P={...DEF,...PRE[e.target.value]};piez=[];e.target.value='';update();fit();commit()};
 $('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);$('clearp').onclick=()=>{piez=[];ask();commit()};
 $('copy').onclick=async e=>{const r=results(),b=e.target,t=['Dam flow net',...F.map(f=>`${f[1]}: ${P[f[0]]}`),'',`Head difference: ${H().toFixed(2)} m`,`Seepage: ${fmt(r.q)} m³/day per m`,`Nf / Nd: ${r.Nf.toFixed(2)} / ${P.Nd}`,`Uplift force: ${r.U.toFixed(0)} kN/m at ${r.xu.toFixed(2)} m from heel`,`Exit gradient: ${sol.finite?r.ie.toFixed(3):'infinite (surface toe)'}`,`Critical gradient: ${r.ic.toFixed(3)}`,`Piping safety factor: ${sol.finite&&H()?r.fs.toFixed(2):'n/a'}`].join('\n');
@@ -258,6 +272,7 @@ function shade(){const q=3,w=Math.ceil(W/q),h=Math.ceil(Hh/q);if(shadeKey!=='ok'
   v=V.shade==='head'?r.phi*(H()?1:0):V.shade==='pp'?(P.lw+r.phi*H()+y)/pm:Math.min(1,Math.hypot(r.gx,r.gy)*H()/ic);
   const o=(b*w+a)*4;D[o]=co[0];D[o+1]=co[1];D[o+2]=co[2];D[o+3]=v*170}}g.putImageData(im,0,0)}
  c.imageSmoothingEnabled=true;c.drawImage(off,0,0,w*q,h*q)}
+let fast=false;
 function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0=SY(0),gt=SY(-P.T),h=H();c.setTransform(d,0,0,d,0,0);
  c.fillStyle=K.sky;c.fillRect(0,0,W,Hh);
  // water
@@ -268,7 +283,9 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
  c.lineJoin='round';
  if(h>0&&!hideNet()){if(V.eq){c.strokeStyle=K.eq;c.lineWidth=1.6;for(const e of net.eq)for(const l of e.l){path(l);c.stroke()}}
  if(V.fl){c.strokeStyle=K.flow;c.lineWidth=2;for(const f of net.fl)for(const l of f){path(l);c.stroke()}
-  if(V.anim&&!still.matches){c.strokeStyle=K.sky;c.lineWidth=3;c.lineCap='round';c.setLineDash([1,22]);c.lineDashOffset=-(t/40%23);for(const f of net.fl)for(const l of f){path(l);c.stroke()}c.setLineDash([]);c.lineCap='butt'}}}
+  if(V.anim&&!still.matches){const dt=lastT?Math.min(.1,(t-lastT)/1000):0,N=net.dots.map(o=>cl(Math.round(o.len*s/42),6,240)),lim=12*Math.min(...net.dots.map((o,i)=>o.T/N[i])),want=V.ts*rate();
+   lastT=t;fast=want>lim;clock+=dt*Math.min(want,lim);c.fillStyle='#fff';c.strokeStyle=K===LT?K.flow:'#0b2f55';c.lineWidth=1.5;c.beginPath();
+   net.dots.forEach((o,q)=>{const st=o.T/N[q],f=clock%st;let i=1;for(let a=0;a<N[q];a++){const z=f+a*st;while(i<o.m.length-1&&o.m[i]<z)i++;const u=(z-o.m[i-1])/(o.m[i]-o.m[i-1]),A=o.l[i-1],B=o.l[i],x=SX(A[0]+u*(B[0]-A[0])),y=SY(-A[1]-u*(B[1]-A[1]));c.moveTo(x+3.4,y);c.arc(x,y,3.4,0,7)}});c.fill();c.stroke()}}}
  for(const z of[...(les()?.tool==='sketch'?skt.l:[]),...(skt.cur?[{p:skt.cur}]:[])]){c.lineWidth=4;c.lineCap='round';c.strokeStyle=z.k==='e'?K.eq:z.k==='f'?K.flow:K.ink;c.setLineDash(z.k&&!z.good?[2,8]:[]);path(z.p);c.stroke()}c.setLineDash([]);c.lineCap='butt';
  c.restore();
  // impervious layer
@@ -293,35 +310,37 @@ function draw(t){raf=0;if(!W||!sol)return;const d=devicePixelRatio||1,b=P.B/2,g0
  piez=piez.filter(q=>q[1]<=P.T);for(const q of piez){const r=sample(sol,...q);if(!r)continue;const z=P.lw+r.phi*h,x=SX(q[0]),y=SY(-q[1]),y1=SY(z),top=Math.min(y1,g0)-22;c.lineWidth=9;c.strokeStyle=K.edge;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.lineWidth=6;c.strokeStyle=K.sky;c.beginPath();c.moveTo(x,y);c.lineTo(x,top);c.stroke();c.strokeStyle=K.water;c.beginPath();c.moveTo(x,y);c.lineTo(x,y1);c.stroke();c.fillStyle=K.edge;c.beginPath();c.arc(x,y,6,0,7);c.fill();text(`${z.toFixed(1)} m`,x+10,y1,'left',K.ink,K.sky)}
  // handles
  for(const o of handles()){c.beginPath();c.arc(o.x,o.y,8,0,7);c.fillStyle=K.hd;c.fill();c.strokeStyle='#14212b';c.lineWidth=2;c.stroke();c.beginPath();if(o.c[0]==='n'){c.moveTo(o.x-3,o.y-1.5);c.lineTo(o.x,o.y-5);c.lineTo(o.x+3,o.y-1.5);c.moveTo(o.x-3,o.y+1.5);c.lineTo(o.x,o.y+5);c.lineTo(o.x+3,o.y+1.5)}else{c.moveTo(o.x-1.5,o.y-3);c.lineTo(o.x-5,o.y);c.lineTo(o.x-1.5,o.y+3);c.moveTo(o.x+1.5,o.y-3);c.lineTo(o.x+5,o.y);c.lineTo(o.x+1.5,o.y+3)}c.lineWidth=1.5;c.stroke()}
+ // time scale of the moving dots
+ if(V.anim&&V.fl&&h>0&&!hideNet()&&!still.matches){const px=mid.len*s*rate()*V.ts/mid.T;text(`1 second = ${TS.find(o=>o[0]===V.ts)?.[1]??''}`,14,24,'left',K.ink,K.sky,15);const n=fast?'Real water is faster than the dots':px<1.5?'Too slow to see at this time scale':'';if(n)text(n,14,44,'left',K.eq,K.sky,14)}else lastT=0;
  // scale bar
  {let m=100/s,e=10**Math.floor(Math.log10(m));m=(m/e>=5?5:m/e>=2?2:1)*e;c.fillStyle=K.sky;c.fillRect(12,Hh-42,m*s+20,32);c.strokeStyle=K.ink;c.lineWidth=2;c.beginPath();c.moveTo(22,Hh-22);c.lineTo(22,Hh-16);c.lineTo(22+m*s,Hh-16);c.lineTo(22+m*s,Hh-22);c.stroke();text(+m.toPrecision(2)+' m'+(xf()!==1?' (vertical)':''),22+m*s/2,Hh-30,'center',K.ink,K.sky,13)}
  // probe
  const tip=$('tip'),r=hover&&!act&&!hideNet()&&sample(sol,IX(hover[0]),-IZ(hover[1]));
  if(r){const y=-IZ(hover[1]),hd=P.lw+r.phi*h;c.save();c.beginPath();c.rect(0,g0,W,gt-g0);c.clip();if(h>0){c.lineWidth=3.5;c.strokeStyle=K.flow;for(const l of contour(sol,'psi',r.psi)){path(l);c.stroke()}c.strokeStyle=K.eq;for(const l of contour(sol,'phi',r.phi)){path(l);c.stroke()}}c.restore();
   const i=Math.hypot(r.gx,r.gy)*h,v=Math.hypot(r.gx*P.r,r.gy)*h*P.k;
-  tip.textContent=les()&&L.lv===0?`${y.toFixed(1)} m underground\nWater here pushes as hard\nas in a lake ${(hd+y).toFixed(1)} m deep`:les()&&(les().n&&L.lv<4)?`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(1)} m`:`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(2)} m\nPore pressure ${(GW*(hd+y)).toFixed(0)} kPa\nGradient ${i.toFixed(3)}\nDarcy velocity ${v?v.toExponential(1):0} m/s`;tip.style.display='block';
+  tip.textContent=les()&&L.lv===0?`${y.toFixed(1)} m underground\nWater here pushes as hard\nas in a lake ${(hd+y).toFixed(1)} m deep`:les()&&(les().n&&L.lv<4)?`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(1)} m`:`Depth ${y.toFixed(1)} m\nTotal head ${hd.toFixed(2)} m\nPore pressure ${(GW*(hd+y)).toFixed(0)} kPa\nGradient ${i.toFixed(3)}\nDarcy velocity ${v?v.toExponential(1):0} m/s\nWater speed ${fmt(v/poro()*86400)} m/day`;tip.style.display='block';
   tip.style.left=(hover[0]+18+tip.offsetWidth>W?hover[0]-18-tip.offsetWidth:hover[0]+18)+'px';tip.style.top=cl(hover[1]+14,4,Hh-tip.offsetHeight-4)+'px'}else tip.style.display='none';
  if(V.anim&&V.fl&&h>0&&!still.matches)ask()}
 const ro=new ResizeObserver(()=>{const b=$('stage').getBoundingClientRect(),d=devicePixelRatio||1,ow=W,oh=Hh;W=b.width;Hh=b.height;cv.width=W*d;cv.height=Hh*d;if(!userView)fit();else{ox+=(W-ow)/2;oy+=(Hh-oh)/2;shadeKey='';ask()}if(sol)readout()});
 /* ---------- lessons: P section, V view, ctl controls, out readouts, g goals, m choice question, n number question, tool ---------- */
 const mi=x=>`<mi>${x}</mi>`,mo=x=>`<mo>${x}</mo>`,mn=x=>`<mn>${x}</mn>`,mr=(...x)=>`<mrow>${x.join('')}</mrow>`,fr=(a,b)=>`<mfrac>${mr(a)}${mr(b)}</mfrac>`,sb=(a,b)=>`<msub>${mi(a)}${mi(b)}</msub>`,sq=x=>`<msup>${mr(x)}${mn(2)}</msup>`,rt=x=>`<msqrt>${x}</msqrt>`,EQ=(...x)=>`<div class="scroll"><math display="block">${x.join('')}</math></div>`,pd=(a,b)=>fr(mo('∂')+mi(a),mo('∂')+mi(b)),pd2=(a,b)=>fr(sq(mo('∂'))+mi(a),mo('∂')+sq(mi(b)));
-const CALM={shade:'head',fl:true,eq:false,lab:false,anim:true,trans:false},NET={shade:'none',fl:true,eq:true,lab:true,anim:false,trans:false};
+const CALM={shade:'head',fl:true,eq:false,lab:false,anim:true,trans:false,ts:259200},NET={shade:'none',fl:true,eq:true,lab:true,anim:false,trans:false};
 const f1=v=>v.toFixed(1),f2=v=>v.toFixed(2);
 const TRUE={r:6,k:2e-5};let TR=null;const truth=()=>TR??=(()=>{const p={...DEF,...TRUE,s1:8},z=solve(p);return{a:2+10*sample(z,-18,6).phi,b:2+10*sample(z,14.5,5).phi,q:p.k*Math.sqrt(p.r)*10*z.Q*86400}})();
 const headAt=(x,y)=>P.lw+H()*(sample(sol,x,y)?.phi??0);
 const LEVELS=[
 {id:'level-1',n:'Level 1',who:'No formulas. What water does under a dam, and how to stop it.',s:[
- {t:'Water sneaks under the dam',V:CALM,P:{},ctl:['lw'],out:['oh','oq'],
-  b:'<p>Soil looks solid, but it is full of tiny gaps between the grains. Water can creep through them.</p><p>The lake on the left is higher than the water on the right, so water squeezes down, under the dam, and up the other side. The moving dots show the paths it takes. These paths are called <b>flow lines</b>.</p>',
+ {t:'Water sneaks under the dam',V:CALM,P:{},ctl:['lw'],out:['oq','ot'],
+  b:'<p>Soil looks solid, but it is full of tiny gaps between the grains. Water can creep through them.</p><p>The lake on the left is higher than the water on the right, so water squeezes down, under the dam, and up the other side. The moving dots show the paths it takes, called <b>flow lines</b>.</p><p>Real seepage is very slow, so this is a time-lapse: each second on screen shows days in the soil. The dots go faster where the water really does.</p>',
   g:[{t:'Drag the low water up until the seepage stops',f:()=>H()<.05}],ok:'With both sides level there is nothing to push the water, so it stays still.'},
- {t:'A bigger drop pushes harder',V:CALM,P:{hw:8},ctl:['hw'],out:['oh','oq'],
-  b:'<p>The difference in height between the two water levels is what drives the flow. Engineers call it the <b>head difference</b>. It starts at 6 metres here.</p>',
+ {t:'A bigger drop pushes harder',V:CALM,P:{hw:8},ctl:['hw'],out:['oq','ot'],
+  b:'<p>The difference in height between the two water levels is what drives the flow. Engineers call it the <b>head difference</b>. It starts at 6 metres here. Raise it and watch the dots speed up.</p>',
   g:[{t:'Raise the high water until the head difference is 12 m, twice as much',f:()=>H()>=11.95,v:()=>f1(H())+' m'}],ok:'Look at the seepage number too.',
   m:{q:'The head difference doubled. What happened to the seepage?',o:[['It doubled too',1,'Yes. Twice the push gives twice the flow.'],['It stayed the same',0,'Drag the level up and down again and watch the seepage number.'],['It became four times bigger',0,'Compare the number at 6 m and at 12 m.']]}},
- {t:'Gravel, sand or clay?',V:CALM,P:{k:1e-4},ctl:[],soils:1,out:['oq'],
-  b:'<p>Gravel has big gaps, so water runs through easily. Clay has gaps far too small to see, so water can hardly move. How easily water passes through a soil is its <b>permeability</b>.</p>',
+ {t:'Gravel, sand or clay?',V:{...CALM,ts:21600},P:{k:1e-4},ctl:[],soils:1,out:['oq','ot'],
+  b:'<p>Gravel has big gaps, so water runs through easily. Clay has gaps far too small to see, so water can hardly move. How easily water passes through a soil is its <b>permeability</b>.</p><p>All four soils use the same time-lapse, so you can compare the dots. If they are too fast or too slow to follow, press Fit.</p>',
   g:[{t:'Pick a soil that lets less than one bucket (10 litres) a day through each metre of dam',f:()=>results().q<.01,v:()=>fmt(results().q*1000)+' L'}],ok:'Clay is the winner. That is why ponds are often lined with it.'},
- {t:'Build an underground wall',V:CALM,P:{s1:0},ctl:['s1'],out:['oq'],
+ {t:'Build an underground wall',V:CALM,P:{s1:0},ctl:['s1'],out:['oq','ot'],
   b:'<p>If the soil under the dam is sand, engineers can push a wall down into the ground. It is called a <b>cutoff</b>. Water has to go around it, so its trip is longer and harder.</p>',
   g:[{t:'Lengthen the wall until a fifth of the seepage is gone',f:()=>results().q<=base0.q*.8,v:()=>Math.round((1-results().q/base0.q)*100)+'% gone'}],ok:'A longer path means slower water and less seepage.',
   m:{q:'The sand is 18 m deep and your wall is shorter. Why does water still get past?',o:[['It goes under the bottom of the wall',1,'Right. To stop nearly all of it, the wall must reach the solid layer below.'],['It goes straight through the wall',0,'The wall is watertight here. Follow the flow lines to its tip.'],['It goes over the dam',0,'The lake is lower than the top of the dam.']]}},
@@ -417,13 +436,13 @@ function mark(p){(L.done[key()]??={})[p]=1;saveL();nav()}
 function nav(){$('lv').querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===L.lv);const n=LEVELS[i].s.filter((_,j)=>isDone(i,j)).length;b.lastChild.textContent=` ${n}/${LEVELS[i].s.length}`});
  $('steps').querySelectorAll('button').forEach((b,i)=>{b.className=isDone(L.lv,i)?'d':'';b.setAttribute('aria-label',`Lesson ${i+1}: ${LEVELS[L.lv].s[i].t}${isDone(L.lv,i)?', done':''}`);b.toggleAttribute('aria-current',i===L.st)})}
 function render(){const s=les(),w=!s;if(s?.m&&!s.m.z){const o=s.m.o,n=[1,0,2,1,2,0][(L.st+L.lv)%6];s.m.o=[...o.slice(3-n),...o.slice(0,3-n)];s.m.z=1}$('tl').setAttribute('aria-pressed',!w);$('tw').setAttribute('aria-pressed',w);for(const e of document.querySelectorAll('.wk'))e.hidden=!w;$('learn').hidden=w;$('lend').hidden=w;
- for(const [k,,,,,g] of F)$('g-'+g).append($('w-'+k));
+ for(const [k,,,,,g] of F)$('g-'+g).append($('w-'+k));$('tsh').append($('w-ts'));
  for(const e of document.querySelectorAll('dl>div'))e.hidden=!w&&!s.out.includes(e.querySelector('dd').id);document.querySelector('dl').hidden=!w&&!s.out.length;$('verdict').hidden=!w&&!s.out.includes('of');$('upw').hidden=!w&&!s.up;
  if(w){saveL();readout();ask();return}
  const l=LEVELS[L.lv];$('who').textContent=l.who;$('steps').innerHTML=l.s.map((_,i)=>`<button>${i+1}</button>`).join('');$('steps').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>openStep(L.lv,i));
  $('lesson').innerHTML=`<h2>${s.t}</h2>${s.b}`+(s.g?`<div class="box"><h3>Try it</h3><ul class="goal">${s.g.map((g,i)=>`<li id="g${i}"><span></span><b></b></li>`).join('')}</ul><p id="gok" aria-live="polite"></p></div>`:'');
  $('lctl').innerHTML=(s.soils?'<div class="bar" id="soils"></div>':'')+(s.act||[]).map((a,i)=>`<div class="bar"><button id="act${i}">${a[0]}</button></div>`).join('')+(TOOL[s.tool]?.h||'');
- for(const k of s.ctl)$('lctl').append($('w-'+k));(s.act||[]).forEach((a,i)=>$('act'+i).onclick=()=>{a[1]();shadeKey='';check();ask();commit()});
+ for(const k of s.ctl)$('lctl').append($('w-'+k));if(s.V.anim)$('lctl').append($('w-ts'));(s.act||[]).forEach((a,i)=>$('act'+i).onclick=()=>{a[1]();shadeKey='';check();ask();commit()});
  if(s.soils)for(const [n,k] of[['Gravel',1e-2],['Sand',1e-4],['Silt',1e-6],['Clay',1e-9]]){const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>{setP('k',k);commit()};$('soils').append(b)}
  TOOL[s.tool]?.i?.();
  $('ask').innerHTML=(s.n?`<div class="box"><h3>Work it out</h3><p id="nq"></p><form id="nf"><input id="nv" type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer"><span>${s.n.u}</span><button>Check</button><button type="button" id="ns">Show working</button></form><p id="nr" aria-live="polite"></p></div>`:'')+(s.m?`<div class="box"><h3>Question</h3><p>${s.m.q}</p><div id="mo">${s.m.o.map(o=>`<button>${o[0]}</button>`).join('')}</div><p id="mr" aria-live="polite"></p></div>`:'');

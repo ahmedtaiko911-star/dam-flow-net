@@ -13,7 +13,7 @@ Progress and the workbench section are stored in the browser only.
 
 ## Method
 
-Steady 2D seepage in homogeneous soil, solved for head by finite volumes on a graded mesh with a banded Cholesky factorisation. The stream function comes from summing face fluxes. Anisotropy (kh/kv) is supported, and level 5 includes a lognormal random field Monte Carlo.
+Steady 2D seepage in homogeneous soil, solved for head by finite volumes on a graded mesh with a banded Cholesky factorisation. The stream function comes from summing face fluxes. The moving dots travel at the pore water speed, v = k·i/n, under a time-lapse scale shown on the drawing; porosity n comes from the saturated unit weight with Gs = 2.67. Anisotropy (kh/kv) is supported, and level 5 includes a lognormal random field Monte Carlo.
 
 The dam, cutoffs and lower layer are impervious, and ground level is the same on both sides. For study and preliminary checks, not final design.
 
